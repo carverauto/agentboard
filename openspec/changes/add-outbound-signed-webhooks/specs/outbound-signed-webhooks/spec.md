@@ -30,10 +30,10 @@ Payloads SHALL use the shared #276 envelope (`schema_version`, `id`, `type`, `oc
 - **THEN** the webhook contains only the public request references and fixed kind summary, never any question substring
 
 ### Requirement: Authenticated safe HTTPS transport
-The sender SHALL use verified HTTPS without redirects, unsafe-address access or DNS re-resolution bypass, and SHALL sign exact bytes with HMAC-SHA256 over `<timestamp>.<raw body>` (Stripe-compatible). The header SHALL use t/v1 syntax. Key ID and event ID headers SHALL be informational; the event ID is bound through the signed body. Keys SHALL be mounted files under one configured trusted key root, never inline config/logs/fixtures. The reader SHALL accept the Kubernetes Secret volume layout, including its projected symlink chain, only when every hop and the final regular-file target resolve inside the trusted root, and SHALL reject escapes, dangling links, non-regular targets and group/world-writable files. Receivers SHALL enforce freshness, key revocation and constant-time MAC validation before effects.
+The sender SHALL use verified HTTPS without redirects, unsafe-address access or DNS re-resolution bypass, and SHALL sign exact bytes with HMAC-SHA256 over `<timestamp>.<raw body>` (Stripe-compatible). The header SHALL use t/v1 syntax. Key ID and event ID headers SHALL be informational; the event ID is bound through the signed body. Keys SHALL be mounted files under one configured trusted key root, never inline config/logs/fixtures. The reader SHALL accept the Kubernetes Secret volume layout, including its projected symlink chain, only when every hop and the final regular-file target resolve inside the trusted root, and SHALL reject escapes, dangling or looping links, non-regular targets and group/world-writable files. Receivers SHALL enforce freshness, key revocation and constant-time MAC validation before effects.
 
 #### Scenario: Projected Kubernetes key mount
-- **WHEN** the configured key path is a Kubernetes Secret volume entry whose symlinks resolve to a regular file inside the trusted root
+- **WHEN** the configured key path is a Kubernetes Secret volume entry whose symlinks resolve without loops to a regular file inside the trusted root that is not group- or world-writable
 - **THEN** the key is usable for signing
 
 #### Scenario: Symlink escapes the trusted root
@@ -49,11 +49,15 @@ The sender SHALL use verified HTTPS without redirects, unsafe-address access or 
 - **THEN** dispatch fails closed without sending signed data to that destination
 
 ### Requirement: Bounded at-least-once delivery and replay
-The ledger SHALL own generation-fenced claims, attempt history, ten-admitted-send/24-hour replay windows, bounded exponential backoff and Retry-After, permanent-error dead letters and exact-ID captain replay. Every durably admitted send, including one whose outcome is unknown after a timeout or crash, SHALL consume one attempt of the budget. A confirmed 2xx from any attempt SHALL record the delivery as delivered even when it was the final attempt or exhaustion already occurred. Ambiguous timeout/crash outcomes SHALL retry the same event identity while budget remains. Replay SHALL preserve immutable event bytes and prior attempts; delivered rows SHALL NOT reset through ordinary replay. Ledger, attempt and readiness reads SHALL be captain-only in v1, paginated and non-consuming; seat, worker and helper tokens SHALL have no board-wide ledger access. All ledger history SHALL be retained with no pruning until a separately approved retention policy exists.
+The ledger SHALL own generation-fenced claims, attempt history, ten-admitted-send/24-hour replay windows, bounded exponential backoff and Retry-After, permanent-error dead letters and exact-ID captain replay. A receiver SHALL durably persist the event and its work item before returning 2xx; a receiver that crashes before that commit returns no 2xx, so the sender retries. Every durably admitted send, including one whose outcome is unknown after a timeout or crash, SHALL consume one attempt of the budget. A confirmed 2xx from any attempt SHALL record the delivery as delivered even when it was the final attempt or exhaustion already occurred. Ambiguous timeout/crash outcomes SHALL retry the same event identity while budget remains. Replay SHALL preserve immutable event bytes and prior attempts; delivered rows SHALL NOT reset through ordinary replay. Ledger, attempt and readiness reads SHALL be captain-only in v1, paginated and non-consuming; seat, worker and helper tokens SHALL have no board-wide ledger access. All ledger history SHALL be retained with no pruning until a separately approved retention policy exists.
 
 #### Scenario: Receiver committed but response was lost
 - **WHEN** the sender retries after the receiver committed a delivery and its work item
 - **THEN** the receiver acknowledges the identical event without creating another logical work item
+
+#### Scenario: Receiver crashes before commit
+- **WHEN** a receiver crashes before durably persisting the event and its work item
+- **THEN** it returns no 2xx and the sender retries the same event within its remaining budget
 
 #### Scenario: Retry budget exhausted
 - **WHEN** a delivery's tenth admitted send ends non-2xx, failed or unknown, or its 24-hour deadline passes
@@ -73,7 +77,7 @@ The ledger SHALL own generation-fenced claims, attempt history, ten-admitted-sen
 
 #### Scenario: Worker loses its lease
 - **WHEN** an older claimed attempt returns after a newer claim exists
-- **THEN** its result cannot overwrite the current delivery state
+- **THEN** its result cannot overwrite the current delivery state, except that a confirmed 2xx records the delivery as delivered, even over `dead_letter`
 
 ### Requirement: Rotation preserves event identity
 Key rotation SHALL use distinct public key IDs and explicit receiver verification overlap/revocation, with no unsigned downgrade. Old target revisions SHALL require authorized replay binding. Test keys SHALL be generated ephemerally during execution.

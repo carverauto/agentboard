@@ -13,7 +13,7 @@ Proposal first; no schema ordinal, product implementation, deployment or provisi
 ## 2. First implementation PR: decisions and shared transport
 
 - [ ] 2.1 Add audited event/delivery/attempt/replay resources, uniqueness and additive migration; prove rollback/concurrency/fresh and upgrade behavior remotely.
-- [ ] 2.2 Implement validated default-off target/file configuration, trusted-root key reading that accepts Kubernetes Secret projected mounts and rejects symlink escapes, readiness, pause, exact revision binding and safe HTTPS/DNS pinning; no provisioning.
+- [ ] 2.2 Implement validated default-off target/file configuration, trusted-root key reading that accepts Kubernetes Secret projected mounts and rejects symlink escapes, dangling or looping links, non-regular and group/world-writable files, readiness, pause, exact revision binding and safe HTTPS/DNS pinning; no provisioning.
 - [ ] 2.3 Capture decision.created, decision.answered and policy-backed decision.escalated in canonical transactions, including promotion and policy answers; prove retry dedup remotely.
 - [ ] 2.4 Implement fenced Oban admission/result, stable-body signing, ten-admitted-send/24-hour retry policy (unknown outcomes consume budget; a confirmed 2xx wins over exhaustion), bounded recovery sweep and retained dead letters; prove loss/stale-job/multi-target behavior remotely.
 - [ ] 2.5 Add captain-only non-consuming ledger/readiness and exact-ID captain replay API/admin surfaces behind the existing captain boundary, with all history retained (no pruning); document rotation and receiver contract with an independently tested example.
