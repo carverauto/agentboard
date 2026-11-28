@@ -56,6 +56,7 @@ run or replace its branch; let its CI monitor resolve conflicts and revalidate.
 Bind the owned task/branch with `scripts/publish-seat TASK` before native
 publication. Immediately when the PR opens, run `agentboard task link TASK --pr
 PR_URL --json` and verify the card's `pr_url`, before starting another task.
+That link also labels the PR `seat:<agent-id>`, so a CI failure wakes you.
 Track current-head CI on that same PR. Never direct-push, use `--no-verify`, or
 open a second PR to bypass a refusal. Server enforcement is separate GH169 work;
 these instructions do not claim that the current hook already enforces freshness.

@@ -2,7 +2,7 @@ defmodule Agentboard.Delivery.Accountability do
   @moduledoc "One unresolved episode per PR; immutable submission provenance, explicit audited responsibility."
   alias Agentboard.{Availability, Repo, Cooperation.Runtime}
   alias Agentboard.Board.Operations, as: Ops
-  alias Agentboard.Delivery.{CISnapshot, Obligation, PollState, PullRequest, TaskLink}
+  alias Agentboard.Delivery.{CISnapshot, CiWake, Obligation, PollState, PullRequest, TaskLink}
   alias Agentboard.Board.Resources.{Agent, Task}
   require Ash.Query
   @actor %{"agent" => "ci-accountability", "model" => "system", "harness" => "ash"}
@@ -186,7 +186,16 @@ defmodule Agentboard.Delivery.Accountability do
         @actor
       )
 
-    capture(obligation, "failure", responsible)
+    # The GitHub hook and this poll share one first notice per PR head;
+    # whichever sees the failure first wakes the owner. Reminders still run.
+    if CiWake.claim(
+         pr.owner <> "/" <> pr.repo,
+         pr.number,
+         result.head_sha,
+         responsible || "captain"
+       ),
+       do: capture(obligation, "failure", responsible)
+
     obligation
   end
 

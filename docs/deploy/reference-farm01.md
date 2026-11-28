@@ -756,3 +756,23 @@ Preparation verification uses the real Kustomize renderer and the existing
 packaged `//build/integration:default_branch_workflows_test` remotely. Production
 secret readability, signed live hooks, deployed image/schema, provider access,
 routing and recovery are **untested-live** until the captain's rollout receipt.
+
+## PR CI failure wake (#278)
+
+[The runtime contract](../github-ci-wake.md) extends the #140 endpoint. farm01
+exposes only that endpoint publicly:
+
+| Piece | Value |
+| --- | --- |
+| Hostname | `agentboard-hooks.carverauto.dev`, public A record `152.117.116.178` (farm01 router) published by external-dns from the route's target annotation |
+| Router | Port-forward `152.117.116.178:443` to the `farm01-gateway` VIP `192.168.7.10:443`. Port 80 is not needed |
+| Listener | `farm01-edge/farm01-gateway` section `agentboard-hooks-https` (HTTPS only, routes from namespace `agentboard`), in the private GitOps repo |
+| TLS | Certificate `agentboard-hooks` -> Secret `agentboard-hooks-tls` from `carverauto-issuer` (DNS01, Cloudflare); exact-name solver selector |
+| Route | [`hooks-httproute.yaml`](../../k8s/overlays/farm01/hooks-httproute.yaml): `POST` to the exact path `/api/v1/hooks/github` only. Anything else gets the Gateway's 404 |
+| Secret | The #140 `agentboard-workflow-hook` Secret and mount above |
+| Repositories | `carverauto/agentboard`, `carverauto/serviceradar`, `carverauto/serviceradar-commercial` |
+
+Register the webhook on each repository with the four events in
+[GitHub settings](../github-ci-wake.md#github-settings) and payload URL
+`https://agentboard-hooks.carverauto.dev/api/v1/hooks/github`.
+

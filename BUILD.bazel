@@ -107,6 +107,7 @@ test_suite(
         "//build/integration:seat_supply_test",
         "//build/integration:ci_accountability_test",
         "//build/integration:default_branch_workflows_test",
+        "//build/integration:github_ci_wake_test",
         "//build/integration:repository_metadata_test",
         "//build/integration:mattermost_bridge_test",
         "//build/integration:mattermost_conversations_test",

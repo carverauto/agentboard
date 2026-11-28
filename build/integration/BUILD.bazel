@@ -636,6 +636,16 @@ sh_test(
 )
 
 sh_test(
+    name = "github_ci_wake_test",
+    env = {"FIXTURE_NORMAL_ROLE": "true", "AGENTBOARD_API_TEST_SCRIPT": "github_ci_wake_test.py", "AGENTBOARD_PR_OBSERVATION_ENABLED": "true"},
+    srcs = ["board_api_test.sh"],
+    data = ["github_ci_wake_test.py", "postgres_fixture.sh", ":postgres_runtime", "//web:release", "//cmd/agentboard:agentboard"],
+    args = ["$(rlocationpath :postgres_runtime)", "$(rlocationpath //web:release)", "$(rlocationpath //cmd/agentboard:agentboard)"],
+    size = "large",
+    timeout = "long",
+)
+
+sh_test(
     name = "details_hook_test",
     srcs = ["details_hook_test.sh"],
     data = ["details_hook_test.mjs", "//web:assets/app.js", "@worker_node_linux_x64//:bin/node"],
