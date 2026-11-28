@@ -115,6 +115,7 @@ defmodule Agentboard.OutboundWebhooksTest do
             {0, 0, 0, 0, 0, 0, 0, 1},
             {0xFE80, 0, 0, 0, 0, 0, 0, 1},
             {0xFEC0, 0, 0, 0, 0, 0, 0, 1},
+            {0x64, 0xFF9B, 1, 0, 0, 0, 0x5DB8, 0xD70E},
             {0xFD00, 0, 0, 0, 0, 0, 0, 1},
             {0, 0, 0, 0, 0, 0xFFFF, 0x7F00, 1},
             {0x64, 0xFF9B, 0, 0, 0, 0, 0x0A00, 1}

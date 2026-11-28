@@ -89,6 +89,7 @@ defmodule Agentboard.OutboundWebhooks.Destination do
            (w1 &&& 0xFFC0) == 0xFE80 or
            (w1 &&& 0xFFC0) == 0xFEC0 or
            (w1 &&& 0xFF00) == 0xFF00 or
+           (w1 == 0x64 and elem(ip, 1) == 0xFF9B and elem(ip, 2) == 1) or
            (w1 == 0x2001 and elem(ip, 1) == 0x0DB8))
   end
 
