@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -75,10 +76,12 @@ func defaultWaitStatePath(agent string) (string, error) {
 }
 
 // waitState is what earlier waits already reported. Messages holds the
-// reported DM IDs that are still unread, so any other unread DM wakes however
+// reported DM IDs that are still unread on Board for Agent, so any other unread DM wakes however
 // its ID compares. Tasks holds the actionable claim identity last observed per
 // task, so a task wakes only on a transition into an actionable state.
 type waitState struct {
+	Board    string            `json:"board"`
+	Agent    string            `json:"agent"`
 	Messages []int64           `json:"messages"`
 	Tasks    map[string]string `json:"tasks"`
 }
@@ -134,8 +137,8 @@ type waitResult struct {
 	ObservedAt string         `json:"observed_at"`
 }
 
-func loadWaitState(path string) (waitState, error) {
-	state := waitState{Tasks: map[string]string{}}
+func loadWaitState(path, board, agent string) (waitState, error) {
+	state := waitState{Board: board, Agent: agent, Tasks: map[string]string{}}
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return state, nil
@@ -143,13 +146,17 @@ func loadWaitState(path string) (waitState, error) {
 	if err != nil {
 		return state, err
 	}
-	if err := json.Unmarshal(data, &state); err != nil {
+	var saved waitState
+	if err := json.Unmarshal(data, &saved); err != nil {
 		return state, fmt.Errorf("Wait state %s is unreadable; remove it to report all pending work again: %w", path, err)
 	}
-	if state.Tasks == nil {
-		state.Tasks = map[string]string{}
+	if saved.Board != board || saved.Agent != agent {
+		return state, nil
 	}
-	return state, nil
+	if saved.Tasks == nil {
+		saved.Tasks = map[string]string{}
+	}
+	return saved, nil
 }
 
 func saveWaitState(path string, state waitState) error {
@@ -241,7 +248,7 @@ func (t *waitTracker) tasks(records []waitTask) bool {
 }
 
 func (c *commands) wait(cmd *cobra.Command, statePath string, timeout time.Duration, withTasks bool) error {
-	state, err := loadWaitState(statePath)
+	state, err := loadWaitState(statePath, c.cfg.URL, c.cfg.Actor.ID)
 	if err != nil {
 		return err
 	}
@@ -342,16 +349,18 @@ func (c *commands) writeWait(w io.Writer, result *waitResult) error {
 		_, err := fmt.Fprintln(w, string(encoded))
 		return err
 	}
-	fmt.Fprintf(w, "wake %s for %s\n", result.Reason, result.Agent)
+	var text bytes.Buffer
+	fmt.Fprintf(&text, "wake %s for %s\n", result.Reason, result.Agent)
 	for _, m := range result.Messages {
 		task := ""
 		if m.Task != nil {
 			task = " task " + *m.Task
 		}
-		fmt.Fprintf(w, "message %d from %s (%s)%s\n", m.ID, m.Sender, m.Kind, task)
+		fmt.Fprintf(&text, "message %d from %s (%s)%s\n", m.ID, m.Sender, m.Kind, task)
 	}
 	for _, t := range result.Tasks {
-		fmt.Fprintf(w, "task %s %s (%s)\n", t.ID, t.Trigger, t.Status)
+		fmt.Fprintf(&text, "task %s %s (%s)\n", t.ID, t.Trigger, t.Status)
 	}
-	return nil
+	_, err := w.Write(text.Bytes())
+	return err
 }

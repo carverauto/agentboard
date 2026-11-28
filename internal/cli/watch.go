@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -172,11 +171,7 @@ func readWatch(response *http.Response, reconnect bool, handle func(line []byte,
 	scanner := bufio.NewScanner(response.Body)
 	scanner.Buffer(make([]byte, 64<<10), client.MaxResponseBytes)
 	for scanner.Scan() {
-		line := bytes.TrimSpace(scanner.Bytes())
-		if len(line) == 0 {
-			continue
-		}
-		done, err := handle(line, reconnect && !result.sawSnapshot)
+		done, err := handle(scanner.Bytes(), reconnect && !result.sawSnapshot)
 		var frame errWatchFrame
 		if errors.As(err, &frame) {
 			result.readErr = frame.error

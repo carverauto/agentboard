@@ -19,7 +19,9 @@ that are already running.
   streams. It exits once when the caller has a new unread DM (peer DMs, task
   orders and decision answers all arrive as DMs), an unclaimed assignment or an
   expired claim. Harnesses that resume on background-command exit (Claude Code)
-  get an event-driven wake with no server change, no timer and no nudge.
+  get an event-driven wake with no server change, no client timer and no nudge;
+  a claim expiry, which commits nothing, arrives through the server's existing
+  five-second watch fallback re-read.
 - Wake eligible seats from durable board events using a scoped event stream.
   Reconcile pending work after reconnect and keep a slow correctness backstop.
 - Share the event envelope with signed outbound webhooks (#153). Keep external

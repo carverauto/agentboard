@@ -115,8 +115,13 @@ conversation, worktree and claim intact.
   as an availability notification and the ledger as the authority.
 - Generation fencing rules out adopting retained evidence as a new attempt.
   Preserve the journal and expose uncertain delivery for reconciliation.
-- `wait` state is per host and per agent ID. Overlapping waits for one agent ID
-  are not coordinated: each can report the same DM. Run one wait per agent.
+- `wait` state is per host, board URL and agent ID. Overlapping waits for one
+  agent ID are not coordinated: each can report the same DM. Run one wait per
+  agent.
+- `wait` runs no client timer, but a claim expiry commits nothing, so its wake
+  arrives through the server's existing five-second watch fallback re-read.
+- An A->B->A reassignment with no claim in between, made while the waiter is
+  disconnected, may not wake until the server wake-ledger slice.
 
 ## Migration Plan
 
