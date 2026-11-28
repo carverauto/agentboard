@@ -30,7 +30,7 @@ Payloads SHALL use the shared #276 envelope (`schema_version`, `id`, `type`, `oc
 - **THEN** the webhook contains only the public request references and fixed kind summary, never any question substring
 
 ### Requirement: Authenticated safe HTTPS transport
-The sender SHALL use verified HTTPS without redirects, unsafe-address access or DNS re-resolution bypass, and SHALL sign exact bytes with HMAC-SHA256 over timestamp, public key ID, event ID and body. The header SHALL use t/v1 syntax. Keys SHALL be mounted files under one configured trusted key root, never inline config/logs/fixtures. The reader SHALL accept the Kubernetes Secret volume layout, including its projected symlink chain, only when every hop and the final regular-file target resolve inside the trusted root, and SHALL reject escapes, dangling links, non-regular targets and group/world-writable files. Receivers SHALL enforce freshness, key revocation and constant-time MAC validation before effects.
+The sender SHALL use verified HTTPS without redirects, unsafe-address access or DNS re-resolution bypass, and SHALL sign exact bytes with HMAC-SHA256 over `<timestamp>.<raw body>` (Stripe-compatible). The header SHALL use t/v1 syntax. Key ID and event ID headers SHALL be informational; the event ID is bound through the signed body. Keys SHALL be mounted files under one configured trusted key root, never inline config/logs/fixtures. The reader SHALL accept the Kubernetes Secret volume layout, including its projected symlink chain, only when every hop and the final regular-file target resolve inside the trusted root, and SHALL reject escapes, dangling links, non-regular targets and group/world-writable files. Receivers SHALL enforce freshness, key revocation and constant-time MAC validation before effects.
 
 #### Scenario: Projected Kubernetes key mount
 - **WHEN** the configured key path is a Kubernetes Secret volume entry whose symlinks resolve to a regular file inside the trusted root
@@ -41,7 +41,7 @@ The sender SHALL use verified HTTPS without redirects, unsafe-address access or 
 - **THEN** signing is unavailable, the delivery parks without consuming a send, and no path or target is logged
 
 #### Scenario: Altered or stale delivery
-- **WHEN** a receiver sees changed body/key/event headers or a timestamp outside its 300-second tolerance
+- **WHEN** a receiver sees a changed body, an event header that differs from the body ID, an unknown or revoked key, or a timestamp outside its 300-second tolerance
 - **THEN** it rejects the request without creating work
 
 #### Scenario: DNS or redirect targets private address
