@@ -85,6 +85,15 @@ config :agentboard,
        |> Enum.map(&String.trim/1)
        |> Enum.take(20)
 
+# Signed outbound webhooks (#153). Default off and dispatch paused; the targets
+# manifest and signing keys are operator-mounted files and never inline values.
+config :agentboard, :outbound_webhooks,
+  enabled: env_flag.("AGENTBOARD_OUTBOUND_WEBHOOKS_ENABLED"),
+  paused: System.get_env("AGENTBOARD_OUTBOUND_WEBHOOKS_PAUSED", "true") not in ["false", "0"],
+  targets_file: System.get_env("AGENTBOARD_OUTBOUND_WEBHOOK_TARGETS_FILE"),
+  secrets_dir: System.get_env("AGENTBOARD_OUTBOUND_WEBHOOK_SECRETS_DIR"),
+  ca_file: System.get_env("AGENTBOARD_OUTBOUND_WEBHOOK_CA_FILE")
+
 # Inventory catch-up only. Provider observation and CI gates are separate stages.
 config :agentboard,
        :pr_discovery_enabled,

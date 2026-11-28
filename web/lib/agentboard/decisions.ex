@@ -99,11 +99,29 @@ defmodule Agentboard.Decisions do
           task.revision
         )
 
-      event(blocked, task, r, "decision_requested", actor, stamp, data["question"])
+      event_id = event(blocked, task, r, "decision_requested", actor, stamp, data["question"])
+      webhook(r, "decision.created", event_id, stamp, created_summary(r.kind))
       Agentboard.DecisionPolicy.enqueue(r, blocked)
       envelope(r)
     end
   end
+
+  # Outbound webhook capture (#153): public IDs and a fixed summary only; the
+  # question, findings and answer text never enter the payload.
+  defp webhook(r, type, event_id, stamp, summary) do
+    Agentboard.OutboundWebhooks.capture(
+      type,
+      %{kind: "decision", id: r.id, version: event_id},
+      %{decision_id: r.id, task_id: r.task_id, agent_id: r.requester_id, decision_kind: r.kind},
+      stamp,
+      summary
+    )
+  end
+
+  defp created_summary("merge"), do: "Captain merge decision requested"
+  defp created_summary("ask_user_gate"), do: "Captain gate decision requested"
+  defp created_summary("credential"), do: "Captain credential decision requested"
+  defp created_summary(_), do: "Captain decision requested"
 
   # Identity is owned by the server; clients transmit the original text.
   defp question_key(text) do
@@ -481,6 +499,17 @@ defmodule Agentboard.Decisions do
 
         event_id = event(task, task, changed, "decision_answered", actor, stamp, data["answer"])
         changed = Ops.update(changed, :change, %{event_id: event_id}, actor)
+
+        webhook(
+          changed,
+          "decision.answered",
+          event_id,
+          stamp,
+          if(actor["agent"] == Agentboard.DecisionPolicy.system_actor()["agent"],
+            do: "Captain decision answered by approved policy",
+            else: "Captain decision answered"
+          )
+        )
         capture_wake(task, changed, actor, stamp)
         envelope(changed)
     end

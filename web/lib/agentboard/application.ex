@@ -32,7 +32,8 @@ defmodule Agentboard.Application do
            mattermost_provision: [limit: 1],
            fleet_refill: [limit: 1, paused: not refill_enabled?()],
            intake: [limit: 2, paused: not intake_enabled?()],
-           seat_supply: [limit: 1, paused: not supply_enabled?()]
+           seat_supply: [limit: 1, paused: not supply_enabled?()],
+           outbound_webhooks: [limit: 2, paused: not webhooks_enabled?()]
          ],
          plugins: [Oban.Plugins.Cron, Oban.Plugins.Pruner]
        )},
@@ -55,6 +56,8 @@ defmodule Agentboard.Application do
   defp intake_enabled?, do: Agentboard.Intake.enabled?()
 
   defp supply_enabled?, do: Agentboard.SeatSupply.enabled?()
+
+  defp webhooks_enabled?, do: Agentboard.OutboundWebhooks.Config.enabled?()
 
   defp worker_config(options) do
     config =
@@ -88,6 +91,11 @@ defmodule Agentboard.Application do
               {_, Agentboard.SeatSupply.SupplyFleets, _} -> not supply_enabled?()
               _ -> false
             end)
+
+          entries =
+            if webhooks_enabled?(),
+              do: entries ++ [{"* * * * *", Agentboard.OutboundWebhooks.Sweep}],
+              else: entries
 
           {Oban.Plugins.Cron, Keyword.put(opts, :crontab, entries)}
 

@@ -96,6 +96,8 @@ defmodule Agentboard.Auth.APIAuthPolicy do
 
   def boundary(%{plug: AgentboardWeb.CoordinatorTriageController}), do: :captain
 
+  def boundary(%{plug: AgentboardWeb.OutboundWebhookController}), do: :captain
+
   def boundary(%{plug: AgentboardWeb.FleetLoadoutController}), do: :captain
 
   # Reconcile and abandon remain captain-only; file, cancel, status and the
