@@ -6,8 +6,8 @@ defmodule Agentboard.OutboundWebhooks.Config do
   `AGENTBOARD_OUTBOUND_WEBHOOKS_PAUSED` (dispatch admission, default true),
   `AGENTBOARD_OUTBOUND_WEBHOOK_TARGETS_FILE` (bounded JSON manifest) and
   `AGENTBOARD_OUTBOUND_WEBHOOK_SECRETS_DIR` (the one trusted key root). The
-  manifest carries no key bytes; contents are never logged. A validated
-  manifest is cached by file identity so a ConfigMap edit becomes a new revision.
+  manifest carries no key bytes; contents are never logged. The manifest is
+  re-read on every call so a ConfigMap edit becomes a new revision.
   """
 
   @events ~w(decision.created decision.answered decision.escalated pr.merged pr.conflicted ci.failed_on_main coordinator.missed)
@@ -37,20 +37,10 @@ defmodule Agentboard.OutboundWebhooks.Config do
 
   def targets do
     with path when is_binary(path) and path != "" <- Keyword.get(settings(), :targets_file),
-         {:ok, %File.Stat{type: :regular, size: size, mtime: mtime, inode: inode}}
-         when size <= @max_manifest <- File.stat(path, time: :posix) do
-      cache = {__MODULE__, path}
-      identity = {size, mtime, inode}
-
-      case :persistent_term.get(cache, nil) do
-        {^identity, result} ->
-          result
-
-        _ ->
-          result = with {:ok, raw} <- File.read(path), do: parse(raw)
-          :persistent_term.put(cache, {identity, result})
-          result
-      end
+         {:ok, %File.Stat{type: :regular, size: size}} when size <= @max_manifest <-
+           File.stat(path),
+         {:ok, raw} <- File.read(path) do
+      parse(raw)
     else
       nil -> {:error, "targets_unconfigured"}
       "" -> {:error, "targets_unconfigured"}

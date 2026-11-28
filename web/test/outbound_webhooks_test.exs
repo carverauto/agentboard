@@ -54,6 +54,17 @@ defmodule Agentboard.OutboundWebhooksTest do
       end
     end
 
+    test "rejects parent components that could erase an escaping hop", %{root: root, key: key} do
+      File.write!(Path.join(root, "inside"), key)
+      File.chmod!(Path.join(root, "inside"), 0o440)
+      File.ln_s!(System.tmp_dir!(), Path.join(root, "away"))
+      File.ln_s!(Path.join([root, "away", "..", "inside"]), Path.join(root, "hidden"))
+      assert {:ok, ^key} = KeyFile.read(Path.join(root, "inside"), root)
+      assert {:error, :signing_unavailable} = KeyFile.read(Path.join(root, "hidden"), root)
+
+      assert {:error, :signing_unavailable} = KeyFile.read(root <> "/away/../inside", root)
+    end
+
     test "strips exactly one trailing newline", %{root: root, key: key} do
       File.write!(Path.join(root, "two"), key <> "\n\n")
       assert {:ok, value} = KeyFile.read(Path.join(root, "two"), root)
@@ -103,6 +114,7 @@ defmodule Agentboard.OutboundWebhooksTest do
             {224, 0, 0, 1},
             {0, 0, 0, 0, 0, 0, 0, 1},
             {0xFE80, 0, 0, 0, 0, 0, 0, 1},
+            {0xFEC0, 0, 0, 0, 0, 0, 0, 1},
             {0xFD00, 0, 0, 0, 0, 0, 0, 1},
             {0, 0, 0, 0, 0, 0xFFFF, 0x7F00, 1},
             {0x64, 0xFF9B, 0, 0, 0, 0, 0x0A00, 1}
@@ -307,6 +319,24 @@ defmodule Agentboard.OutboundWebhooksTest do
         Config.parse(Jason.encode!(%{"targets" => [target(root, %{"key_id" => "k2026-12"})]}))
 
       assert a.id == "coordinator" and a.revision != b.revision
+    end
+
+    test "observes an in-place manifest rewrite of equal length", %{root: root} do
+      file = Path.join(root, "targets.json")
+
+      Application.put_env(:agentboard, :outbound_webhooks,
+        enabled: true,
+        paused: true,
+        secrets_dir: root,
+        targets_file: file
+      )
+
+      File.write!(file, Jason.encode!(%{"targets" => [target(root)]}))
+      {:ok, [a]} = Config.targets()
+      File.write!(file, Jason.encode!(%{"targets" => [target(root, %{"key_id" => "k2026-12"})]}))
+      {:ok, [b]} = Config.targets()
+      assert a.key_id == "k2026-11" and b.key_id == "k2026-12"
+      assert a.revision != b.revision
     end
 
     test "refuses unsupported, unknown and unsafe subscriptions", %{root: root} do

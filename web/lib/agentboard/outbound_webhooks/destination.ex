@@ -87,6 +87,7 @@ defmodule Agentboard.OutboundWebhooks.Destination do
     not (ip == {0, 0, 0, 0, 0, 0, 0, 0} or ip == {0, 0, 0, 0, 0, 0, 0, 1} or
            (w1 &&& 0xFE00) == 0xFC00 or
            (w1 &&& 0xFFC0) == 0xFE80 or
+           (w1 &&& 0xFFC0) == 0xFEC0 or
            (w1 &&& 0xFF00) == 0xFF00 or
            (w1 == 0x2001 and elem(ip, 1) == 0x0DB8))
   end

@@ -16,7 +16,8 @@ defmodule Agentboard.OutboundWebhooks.KeyFile do
 
   @spec read(String.t(), String.t()) :: {:ok, binary()} | {:error, :signing_unavailable}
   def read(path, root) when is_binary(path) and is_binary(root) do
-    with {:ok, root_real} <- realpath(Path.expand(root)),
+    with false <- parent_component?(path),
+         {:ok, root_real} <- realpath(Path.expand(root)),
          {:ok, components} <- relative(Path.expand(path), Path.expand(root)),
          {:ok, final} <- walk(root_real, components, root_real, 0),
          {:ok, %File.Stat{type: :regular, mode: mode, size: size}} <- File.lstat(final),
@@ -48,6 +49,8 @@ defmodule Agentboard.OutboundWebhooks.KeyFile do
     end
   end
 
+  defp parent_component?(path), do: ".." in Path.split(path)
+
   defp inside?(path, root), do: path == root or String.starts_with?(path, root <> "/")
 
   defp walk(current, [], _root, _hops), do: {:ok, current}
@@ -72,7 +75,7 @@ defmodule Agentboard.OutboundWebhooks.KeyFile do
           if Path.type(target) == :absolute do
             expanded = Path.expand(target)
 
-            if inside?(expanded, root) and expanded != root,
+            if not parent_component?(target) and inside?(expanded, root) and expanded != root,
               do:
                 walk(root, Path.split(Path.relative_to(expanded, root)) ++ rest, root, hops + 1),
               else: {:error, :escape}
