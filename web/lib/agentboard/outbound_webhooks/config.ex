@@ -81,19 +81,40 @@ defmodule Agentboard.OutboundWebhooks.Config do
     end)
   end
 
-  defp target(%{"id" => id, "url" => url, "events" => events, "key_id" => key_id, "secret_file" => file} = t)
+  defp target(
+         %{
+           "id" => id,
+           "url" => url,
+           "events" => events,
+           "key_id" => key_id,
+           "secret_file" => file
+         } = t
+       )
        when map_size(t) == 5 and is_binary(id) and is_binary(url) and is_list(events) and
               is_binary(key_id) and is_binary(file) do
     cond do
-      not Regex.match?(@target_id, id) -> {:error, "target_id_invalid"}
-      not Regex.match?(@key_id, key_id) -> {:error, "key_id_invalid"}
-      events == [] or not Enum.all?(events, &is_binary/1) or not unique?(events) -> {:error, "events_invalid"}
-      Enum.any?(events, &(&1 not in @events)) -> {:error, "event_unknown"}
-      Enum.any?(events, &(&1 not in @supported)) -> {:error, "event_unsupported"}
-      not secret_path?(file) -> {:error, "secret_file_invalid"}
+      not Regex.match?(@target_id, id) ->
+        {:error, "target_id_invalid"}
+
+      not Regex.match?(@key_id, key_id) ->
+        {:error, "key_id_invalid"}
+
+      events == [] or not Enum.all?(events, &is_binary/1) or not unique?(events) ->
+        {:error, "events_invalid"}
+
+      Enum.any?(events, &(&1 not in @events)) ->
+        {:error, "event_unknown"}
+
+      Enum.any?(events, &(&1 not in @supported)) ->
+        {:error, "event_unsupported"}
+
+      not secret_path?(file) ->
+        {:error, "secret_file_invalid"}
+
       true ->
         with {:ok, uri} <- Agentboard.OutboundWebhooks.Destination.parse(url) do
           events = Enum.sort(events)
+
           {:ok,
            %{
              id: id,
@@ -111,6 +132,7 @@ defmodule Agentboard.OutboundWebhooks.Config do
 
   defp secret_path?(file) do
     root = secrets_dir()
+
     is_binary(root) and root != "" and Path.type(file) == :absolute and
       String.starts_with?(Path.expand(file), Path.expand(root) <> "/")
   end

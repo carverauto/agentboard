@@ -11,7 +11,9 @@ defmodule AgentboardWeb.OutboundWebhookController do
   def readiness(conn, _), do: captain(conn, fn -> {:ok, Config.readiness()} end)
   def deliveries(conn, params), do: captain(conn, fn -> OutboundWebhooks.deliveries(params) end)
   def attempts(conn, %{"id" => id}), do: captain(conn, fn -> OutboundWebhooks.attempts(id) end)
-  def replay(conn, _), do: captain(conn, fn -> OutboundWebhooks.replay("captain", conn.body_params) end)
+
+  def replay(conn, _),
+    do: captain(conn, fn -> OutboundWebhooks.replay("captain", conn.body_params) end)
 
   defp captain(conn, fun) do
     result =

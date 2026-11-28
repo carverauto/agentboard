@@ -48,7 +48,9 @@ defmodule Agentboard.Repo.Migrations.OutboundWebhooks do
       WHERE state IN ('pending','retry_wait','sending','parked')
     """)
 
-    execute("CREATE INDEX outbound_webhook_deliveries_state ON outbound_webhook_deliveries (state, created_at, id)")
+    execute(
+      "CREATE INDEX outbound_webhook_deliveries_state ON outbound_webhook_deliveries (state, created_at, id)"
+    )
 
     execute("""
     CREATE TABLE outbound_webhook_attempts (
@@ -81,7 +83,10 @@ defmodule Agentboard.Repo.Migrations.OutboundWebhooks do
     )
     """)
 
-    execute("CREATE INDEX outbound_webhook_replays_delivery ON outbound_webhook_replays (delivery_id, created_at)")
+    execute(
+      "CREATE INDEX outbound_webhook_replays_delivery ON outbound_webhook_replays (delivery_id, created_at)"
+    )
+
     execute("UPDATE board_schema SET version=GREATEST(version,49) WHERE id=1")
   end
 

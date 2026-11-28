@@ -34,8 +34,11 @@ defmodule Agentboard.OutboundWebhooks.Transport do
           headers = [{"content-length", Integer.to_string(byte_size(body))} | headers]
 
           case Mint.HTTP.request(conn, "POST", path, headers, body) do
-            {:ok, conn, ref} -> receive_response(conn, ref, deadline, %{status: nil, headers: [], bytes: 0})
-            {:error, _, _} -> {:error, :request}
+            {:ok, conn, ref} ->
+              receive_response(conn, ref, deadline, %{status: nil, headers: [], bytes: 0})
+
+            {:error, _, _} ->
+              {:error, :request}
           end
         after
           Mint.HTTP.close(conn)
@@ -75,11 +78,16 @@ defmodule Agentboard.OutboundWebhooks.Transport do
   end
 
   defp part({:status, ref, code}, {:more, acc}, ref), do: {:cont, {:more, %{acc | status: code}}}
-  defp part({:headers, ref, headers}, {:more, acc}, ref), do: {:cont, {:more, %{acc | headers: acc.headers ++ headers}}}
+
+  defp part({:headers, ref, headers}, {:more, acc}, ref),
+    do: {:cont, {:more, %{acc | headers: acc.headers ++ headers}}}
 
   defp part({:data, ref, chunk}, {:more, acc}, ref) do
     bytes = acc.bytes + byte_size(chunk)
-    if bytes > @response_limit, do: {:halt, {:too_large, acc}}, else: {:cont, {:more, %{acc | bytes: bytes}}}
+
+    if bytes > @response_limit,
+      do: {:halt, {:too_large, acc}},
+      else: {:cont, {:more, %{acc | bytes: bytes}}}
   end
 
   defp part({:done, ref}, {:more, acc}, ref), do: {:halt, {:done, acc}}

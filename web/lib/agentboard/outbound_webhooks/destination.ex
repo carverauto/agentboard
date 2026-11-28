@@ -24,8 +24,12 @@ defmodule Agentboard.OutboundWebhooks.Destination do
 
   defp literal_unsafe?(host) do
     case :inet.parse_address(String.to_charlist(String.trim(host, "[") |> String.trim("]"))) do
-      {:ok, ip} -> not public?(ip)
-      _ -> String.downcase(host) in ["localhost", "localhost."] or String.ends_with?(String.downcase(host), ".localhost")
+      {:ok, ip} ->
+        not public?(ip)
+
+      _ ->
+        String.downcase(host) in ["localhost", "localhost."] or
+          String.ends_with?(String.downcase(host), ".localhost")
     end
   end
 
@@ -84,7 +88,7 @@ defmodule Agentboard.OutboundWebhooks.Destination do
            (w1 &&& 0xFE00) == 0xFC00 or
            (w1 &&& 0xFFC0) == 0xFE80 or
            (w1 &&& 0xFF00) == 0xFF00 or
-           w1 == 0x2001 and elem(ip, 1) == 0x0DB8)
+           (w1 == 0x2001 and elem(ip, 1) == 0x0DB8))
   end
 
   def public?(_), do: false

@@ -55,6 +55,7 @@ defmodule Agentboard.OutboundWebhooks.KeyFile do
 
   defp walk(current, [".." | rest], root, hops) do
     parent = Path.dirname(current)
+
     if current != root and inside?(parent, root),
       do: walk(parent, rest, root, hops),
       else: {:error, :escape}
@@ -72,7 +73,8 @@ defmodule Agentboard.OutboundWebhooks.KeyFile do
             expanded = Path.expand(target)
 
             if inside?(expanded, root) and expanded != root,
-              do: walk(root, Path.split(Path.relative_to(expanded, root)) ++ rest, root, hops + 1),
+              do:
+                walk(root, Path.split(Path.relative_to(expanded, root)) ++ rest, root, hops + 1),
               else: {:error, :escape}
           else
             walk(current, Path.split(target) ++ rest, root, hops + 1)
@@ -96,7 +98,9 @@ defmodule Agentboard.OutboundWebhooks.KeyFile do
   defp resolve_all(current, [], _), do: {:ok, current}
   defp resolve_all(_current, _rest, hops) when hops > @max_hops, do: {:error, :loop}
   defp resolve_all(current, ["." | rest], hops), do: resolve_all(current, rest, hops)
-  defp resolve_all(current, [".." | rest], hops), do: resolve_all(Path.dirname(current), rest, hops)
+
+  defp resolve_all(current, [".." | rest], hops),
+    do: resolve_all(Path.dirname(current), rest, hops)
 
   defp resolve_all(current, [component | rest], hops) do
     candidate = Path.join(current, component)

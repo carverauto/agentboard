@@ -65,13 +65,17 @@ defmodule Agentboard.OutboundWebhooksTest do
     test "matches an independent Stripe-compatible HMAC over timestamp.body", %{key: key} do
       body = ~s({"id":"e"})
       header = Signature.header(key, body, 1_700_000_000)
-      expected = :crypto.mac(:hmac, :sha256, key, "1700000000." <> body) |> Base.encode16(case: :lower)
+
+      expected =
+        :crypto.mac(:hmac, :sha256, key, "1700000000." <> body) |> Base.encode16(case: :lower)
+
       assert header == "t=1700000000,v1=" <> expected
       assert Signature.verify(key, body, header, 1_700_000_100)
     end
 
     test "matches the published test vector" do
-      body = ~s({"schema_version":1,"id":"00000000-0000-8000-8000-000000000001","type":"decision.created"})
+      body =
+        ~s({"schema_version":1,"id":"00000000-0000-8000-8000-000000000001","type":"decision.created"})
 
       assert Signature.header("test-vector-key-not-a-secret-0123456789", body, 1_795_900_000) ==
                "t=1795900000,v1=a887fb301ea0acbac4d1a7f494415a7a92f94349bbd4e092403bcadd903a2cc2"

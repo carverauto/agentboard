@@ -510,6 +510,7 @@ defmodule Agentboard.Decisions do
             else: "Captain decision answered"
           )
         )
+
         capture_wake(task, changed, actor, stamp)
         envelope(changed)
     end
