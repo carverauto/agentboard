@@ -112,20 +112,28 @@ findings, answer and message text never appear; fetch them through the board API
 }
 ```
 
-**The signing input differs from Stripe's.** It is:
+The signature is Stripe-compatible: HMAC-SHA256 with the shared key over
 
 ```text
-<t>.<key_id>.<event_id>.<exact raw body bytes>
+<t>.<exact raw body bytes>
 ```
 
-Only the header layout is Stripe-style.
+so a stock Stripe-style verifier works (configure it to read the
+`Agentboard-Signature` header). `Agentboard-Key-Id` and `Agentboard-Event-Id` are
+informational: use the key ID to pick a verifier during rotation, and check the
+event header equals the body `id`. The event ID is bound through the signed body.
+
+Test vector (fake key, not a secret): key `test-vector-key-not-a-secret-0123456789`,
+`t=1795900000`, body
+`{"schema_version":1,"id":"00000000-0000-8000-8000-000000000001","type":"decision.created"}`
+gives `v1=a887fb301ea0acbac4d1a7f494415a7a92f94349bbd4e092403bcadd903a2cc2`.
 
 ## Receiver contract
 
 1. Read the raw body bytes before parsing.
 2. Look up an allowed, non-revoked key by `Agentboard-Key-Id`.
 3. Reject when `|now - t| > 300` seconds.
-4. Compute the HMAC over `t.key_id.event_id.body` and compare in constant time.
+4. Compute the HMAC over `t.body` (raw bytes) and compare in constant time.
 5. Check `Agentboard-Event-Id` equals the body `id`.
 6. In one transaction, store `(event_id, sha256(body))` and enqueue one work item,
    then return 2xx. An identical duplicate returns 2xx without new work; the same
@@ -139,7 +147,7 @@ def verify(raw: bytes, headers: dict, keys: dict) -> bool:
     parts = dict(p.split("=", 1) for p in headers.get("Agentboard-Signature", "").split(",") if "=" in p)
     if key is None or set(parts) != {"t", "v1"} or abs(time.time() - int(parts["t"])) > 300:
         return False
-    message = f'{parts["t"]}.{headers["Agentboard-Key-Id"]}.{headers["Agentboard-Event-Id"]}.'.encode() + raw
+    message = f'{parts["t"]}.'.encode() + raw
     expected = hmac.new(key, message, hashlib.sha256).hexdigest()
     return hmac.compare_digest(expected, parts["v1"])
 ```

@@ -62,25 +62,27 @@ defmodule Agentboard.OutboundWebhooksTest do
   end
 
   describe "signature" do
-    test "matches an independent HMAC over timestamp.key_id.event_id.body", %{key: key} do
+    test "matches an independent Stripe-compatible HMAC over timestamp.body", %{key: key} do
       body = ~s({"id":"e"})
-      header = Signature.header(key, "k1", "e", body, 1_700_000_000)
-
-      expected =
-        :crypto.mac(:hmac, :sha256, key, "1700000000.k1.e." <> body)
-        |> Base.encode16(case: :lower)
-
+      header = Signature.header(key, body, 1_700_000_000)
+      expected = :crypto.mac(:hmac, :sha256, key, "1700000000." <> body) |> Base.encode16(case: :lower)
       assert header == "t=1700000000,v1=" <> expected
-      assert Signature.verify(key, "k1", "e", body, header, 1_700_000_100)
+      assert Signature.verify(key, body, header, 1_700_000_100)
     end
 
-    test "rejects altered bytes, identities and stale timestamps", %{key: key} do
-      header = Signature.header(key, "k1", "e", "{}", 1_700_000_000)
-      refute Signature.verify(key, "k1", "e", "{ }", header, 1_700_000_000)
-      refute Signature.verify(key, "k2", "e", "{}", header, 1_700_000_000)
-      refute Signature.verify(key, "k1", "f", "{}", header, 1_700_000_000)
-      refute Signature.verify(key, "k1", "e", "{}", header, 1_700_000_301)
-      refute Signature.verify(key, "k1", "e", "{}", header <> ",v1=00", 1_700_000_000)
+    test "matches the published test vector" do
+      body = ~s({"schema_version":1,"id":"00000000-0000-8000-8000-000000000001","type":"decision.created"})
+
+      assert Signature.header("test-vector-key-not-a-secret-0123456789", body, 1_795_900_000) ==
+               "t=1795900000,v1=a887fb301ea0acbac4d1a7f494415a7a92f94349bbd4e092403bcadd903a2cc2"
+    end
+
+    test "rejects altered bytes, other keys and stale timestamps", %{key: key} do
+      header = Signature.header(key, "{}", 1_700_000_000)
+      refute Signature.verify(key, "{ }", header, 1_700_000_000)
+      refute Signature.verify(key <> "x", "{}", header, 1_700_000_000)
+      refute Signature.verify(key, "{}", header, 1_700_000_301)
+      refute Signature.verify(key, "{}", header <> ",v1=00", 1_700_000_000)
     end
   end
 

@@ -212,10 +212,11 @@ def test_signed_delivery(rows):
     headers = second['headers']
     assert headers['idempotency-key'] == 'agentboard:event:' + target['event'] == first['headers']['idempotency-key']
     assert headers['agentboard-event-id'] == target['event'] and headers['agentboard-key-id'] == 'k1'
-    # Independent receiver check: reconstruct the signing input without the sender helper.
+    # Independent Stripe-style receiver check: HMAC over '<t>.<raw body>'.
     parts = dict(item.split('=', 1) for item in headers['agentboard-signature'].split(','))
-    expected = hmac.new(KEY.encode(), (parts['t'] + '.k1.' + target['event'] + '.').encode() + second['body'].encode(),
+    expected = hmac.new(KEY.encode(), (parts['t'] + '.').encode() + second['body'].encode(),
                         hashlib.sha256).hexdigest()
+    assert json.loads(second['body'])['id'] == headers['agentboard-event-id']
     assert hmac.compare_digest(parts['v1'], expected) and abs(int(parts['t']) - time.time()) < 300
     attempts = api('outbound-webhooks/deliveries/%s/attempts' % target['id'], captain=True)['attempts']
     assert [a['outcome'] for a in attempts] == ['retryable', 'accepted'] and attempts[0]['http_status'] == 503

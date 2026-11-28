@@ -271,7 +271,7 @@ defmodule Agentboard.OutboundWebhooks do
     timestamp = System.os_time(:second)
 
     signature =
-      Signature.header(plan.key, plan.target.key_id, plan.row.event_id, plan.row.body, timestamp)
+      Signature.header(plan.key, plan.row.body, timestamp)
 
     headers = [
       {"content-type", "application/json"},
