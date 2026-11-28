@@ -184,3 +184,11 @@ accept only the verified captain capability:
 | GET | `/api/v1/outbound-webhooks/deliveries?state=&target=&limit=&cursor=` | Paginated, non-consuming ledger rows plus per-target counts and oldest due age. |
 | GET | `/api/v1/outbound-webhooks/deliveries/:id/attempts` | Attempt history: sequence, generations, key ID, revision, outcome, HTTP status. |
 | POST | `/api/v1/outbound-webhooks/replay` | `{"ids": [...], "reason": "..."}`: exact-ID replay of `dead_letter` or `parked` deliveries onto the current target revision. Delivered rows cannot be replayed. |
+
+## Known limitations (slice 1)
+
+- Only the three decision events are supported; PR, CI and coordinator events come in later slices.
+- Captain replay binds a parked delivery to the target's current revision without rechecking that the target still subscribes to the event type. Replay only what you intend that receiver to see.
+- Delivery history is never pruned.
+- The minute sweep is the only recovery for lost jobs; a delivery can wait up to a minute past its due time.
+- Live delivery to a real receiver is verified only by the deploy-time test decision, not by CI.
