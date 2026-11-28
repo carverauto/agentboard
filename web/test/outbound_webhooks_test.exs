@@ -137,6 +137,144 @@ defmodule Agentboard.OutboundWebhooksTest do
     end
   end
 
+  describe "pinned HTTPS transport" do
+    setup do
+      {:ok, _} = Application.ensure_all_started(:ssl)
+      on_exit(fn -> Application.delete_env(:agentboard, :outbound_webhooks) end)
+      :ok
+    end
+
+    # Ephemeral CA and receiver certificate for webhook-receiver.test only.
+    defp chain(host) do
+      san = {:Extension, {2, 5, 29, 17}, false, [{:dNSName, String.to_charlist(host)}]}
+
+      :public_key.pkix_test_data(%{
+        server_chain: %{root: [], intermediates: [], peer: [extensions: [san]]},
+        client_chain: %{root: [], intermediates: [], peer: []}
+      })
+    end
+
+    defp trust(%{client_config: client}, root) do
+      path = Path.join(root, "ca-#{System.unique_integer([:positive])}.pem")
+      pem = Enum.map(client[:cacerts], &{:Certificate, &1, :not_encrypted})
+      File.write!(path, :public_key.pem_encode(pem))
+      Application.put_env(:agentboard, :outbound_webhooks, ca_file: path)
+    end
+
+    defp receiver(%{server_config: server}, response) do
+      {:ok, listen} =
+        :ssl.listen(
+          0,
+          server ++ [active: false, reuseaddr: true, ip: {127, 0, 0, 1}, mode: :binary]
+        )
+
+      {:ok, {_, port}} = :ssl.sockname(listen)
+
+      task =
+        Task.async(fn ->
+          try do
+            with {:ok, socket} <- :ssl.transport_accept(listen, 5_000),
+                 {:ok, socket} <- :ssl.handshake(socket, 5_000) do
+              request = read_request(socket, "")
+              :ok = :ssl.send(socket, response)
+              :ssl.close(socket)
+              {:ok, request}
+            end
+          after
+            :ssl.close(listen)
+          end
+        end)
+
+      {port, task}
+    end
+
+    defp read_request(socket, acc) do
+      complete? =
+        case :binary.split(acc, "\r\n\r\n") do
+          [head, body] ->
+            [_, length] = Regex.run(~r/content-length: (\d+)/i, head)
+            byte_size(body) >= String.to_integer(length)
+
+          _ ->
+            false
+        end
+
+      if complete? do
+        acc
+      else
+        {:ok, data} = :ssl.recv(socket, 0, 5_000)
+        read_request(socket, acc <> data)
+      end
+    end
+
+    test "dials the pinned address while verifying the configured hostname", %{root: root} do
+      data = chain("webhook-receiver.test")
+      trust(data, root)
+      {port, task} = receiver(data, "HTTP/1.1 204 No Content\r\ncontent-length: 0\r\n\r\n")
+      uri = URI.parse("https://webhook-receiver.test:#{port}/hook")
+      body = ~s({"id":"e1"})
+      headers = [{"content-type", "application/json"}, {"agentboard-signature", "t=1,v1=00"}]
+
+      assert {:ok, 204, _} =
+               Agentboard.OutboundWebhooks.Transport.post(
+                 uri,
+                 {127, 0, 0, 1},
+                 headers,
+                 body,
+                 5_000
+               )
+
+      assert {:ok, request} = Task.await(task)
+      assert String.starts_with?(request, "POST /hook HTTP/1.1\r\n")
+      assert request =~ ~r/\r\nhost: webhook-receiver\.test:#{port}\r\n/i
+      assert request =~ "agentboard-signature: t=1,v1=00"
+      assert String.ends_with?(request, "\r\n\r\n" <> body)
+    end
+
+    test "fails closed on a certificate for another hostname", %{root: root} do
+      data = chain("other-receiver.test")
+      trust(data, root)
+      {port, task} = receiver(data, "HTTP/1.1 204 No Content\r\ncontent-length: 0\r\n\r\n")
+      uri = URI.parse("https://webhook-receiver.test:#{port}/hook")
+
+      assert {:error, :connect} =
+               Agentboard.OutboundWebhooks.Transport.post(uri, {127, 0, 0, 1}, [], "{}", 5_000)
+
+      refute match?({:ok, _}, Task.await(task))
+    end
+
+    test "fails closed on an untrusted certificate authority", %{root: root} do
+      data = chain("webhook-receiver.test")
+      trust(chain("webhook-receiver.test"), root)
+      {port, task} = receiver(data, "HTTP/1.1 204 No Content\r\ncontent-length: 0\r\n\r\n")
+      uri = URI.parse("https://webhook-receiver.test:#{port}/hook")
+
+      assert {:error, :connect} =
+               Agentboard.OutboundWebhooks.Transport.post(uri, {127, 0, 0, 1}, [], "{}", 5_000)
+
+      refute match?({:ok, _}, Task.await(task))
+    end
+
+    test "returns redirects as statuses without following them", %{root: root} do
+      data = chain("webhook-receiver.test")
+      trust(data, root)
+
+      {port, task} =
+        receiver(
+          data,
+          "HTTP/1.1 302 Found\r\nlocation: https://169.254.169.254/\r\ncontent-length: 0\r\n\r\n"
+        )
+
+      uri = URI.parse("https://webhook-receiver.test:#{port}/hook")
+
+      assert {:ok, 302, _} =
+               Agentboard.OutboundWebhooks.Transport.post(uri, {127, 0, 0, 1}, [], "{}", 5_000)
+
+      assert {:ok, _} = Task.await(task)
+      assert {:permanent, 302, nil} = Agentboard.OutboundWebhooks.classify({:ok, 302, []})
+    end
+  end
+
   describe "manifest" do
     setup %{root: root} do
       Application.put_env(:agentboard, :outbound_webhooks,

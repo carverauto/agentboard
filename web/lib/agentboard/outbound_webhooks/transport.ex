@@ -21,6 +21,9 @@ defmodule Agentboard.OutboundWebhooks.Transport do
       timeout: min(timeout, 5_000)
     ]
 
+    # Mint dials IPv4 by default; a pinned IPv6 address needs the inet6 family.
+    ssl = if tuple_size(address) == 8, do: Keyword.put(ssl, :inet6, true), else: ssl
+
     case Mint.HTTP.connect(:https, address, port,
            hostname: host,
            mode: :passive,
