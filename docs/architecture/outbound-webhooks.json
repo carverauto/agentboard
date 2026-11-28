@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Signed outbound webhooks \u00b7 proposed",
+    "quality_profile": "showcase",
+    "locale": "en"
+  },
+  "components": [
+    {
+      "id": "source",
+      "type": "backend",
+      "label": "Board transition",
+      "sublabel": "Canonical source transaction",
+      "pos": [
+        60,
+        60
+      ],
+      "size": [
+        230,
+        80
+      ]
+    },
+    {
+      "id": "ledger",
+      "type": "database",
+      "label": "Delivery ledger",
+      "sublabel": "Event + target + stable bytes",
+      "pos": [
+        500,
+        60
+      ],
+      "size": [
+        230,
+        80
+      ]
+    },
+    {
+      "id": "dispatch",
+      "type": "backend",
+      "label": "Oban dispatcher",
+      "sublabel": "Claim \u00b7 sign \u00b7 POST",
+      "pos": [
+        500,
+        260
+      ],
+      "size": [
+        230,
+        80
+      ]
+    },
+    {
+      "id": "receiver",
+      "type": "external",
+      "label": "Coordinator receiver",
+      "sublabel": "Verify \u00b7 deduplicate \u00b7 retain",
+      "pos": [
+        940,
+        260
+      ],
+      "size": [
+        230,
+        80
+      ]
+    },
+    {
+      "id": "secret",
+      "type": "security",
+      "label": "Mounted signing file",
+      "sublabel": "Current key only",
+      "pos": [
+        60,
+        260
+      ],
+      "size": [
+        230,
+        80
+      ]
+    },
+    {
+      "id": "attempts",
+      "type": "database",
+      "label": "Attempt history",
+      "sublabel": "Receipt or bounded retry",
+      "pos": [
+        500,
+        460
+      ],
+      "size": [
+        230,
+        80
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "capture",
+      "from": "source",
+      "to": "ledger",
+      "label": "Atomic capture"
+    },
+    {
+      "id": "claim",
+      "from": "ledger",
+      "to": "dispatch",
+      "label": "After commit",
+      "labelDy": 70
+    },
+    {
+      "id": "sign",
+      "from": "secret",
+      "to": "dispatch",
+      "label": "Read at send",
+      "variant": "security"
+    },
+    {
+      "id": "post",
+      "from": "dispatch",
+      "to": "receiver",
+      "label": "Signed HTTPS",
+      "variant": "emphasis"
+    },
+    {
+      "id": "record",
+      "from": "dispatch",
+      "to": "attempts",
+      "label": "Fenced result",
+      "labelDy": 70
+    }
+  ]
+}
