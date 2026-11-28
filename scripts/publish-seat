@@ -8,7 +8,23 @@ shift
 # The guard ships beside this script in the agentboard checkout; the seat may
 # belong to any repository, which need not carry agentboard scripts (GH264).
 here=$(dirname -- "$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$0")")
-"$here/publication-guard" install "$task"
+# A respond naming its exact native run may apply that run's answered gate
+# decision while the decision still holds the task (GH271). Open, foreign or
+# mismatched holds, start/reattach and pre-push publication stay fenced.
+respond_run=
+if [ "${1:-}" = respond ]; then
+  previous=
+  for argument in "$@"; do
+    case "$argument" in --run=*) respond_run=${argument#--run=} ;; esac
+    [ "$previous" = --run ] && respond_run=$argument
+    previous=$argument
+  done
+fi
+if [ -n "$respond_run" ]; then
+  "$here/publication-guard" install "$task" --respond-run "$respond_run"
+else
+  "$here/publication-guard" install "$task"
+fi
 case "${1:-}" in
   run|respond) exec no-mistakes axi "$@" ;;
   rerun) shift; exec no-mistakes rerun "$@" ;;

@@ -34,7 +34,7 @@ def record(argv):
         raise Refused("Publication evidence is not valid JSON") from error
 
 
-def check(context, branch):
+def check(context, branch, respond_run=None):
     task = record(['agentboard', '--url', context['url'], '--agent', context['agent'],
                    '--model', context['model'], '--harness', context['harness'],
                    '--json', 'task', 'show', context['task']]).get('task')
@@ -47,7 +47,9 @@ def check(context, branch):
     if not task.get('claim_expires_at'):
         raise Refused("Publication requires a live task claim")
     if task.get('held_by_decision') is not False:
-        raise Refused("Publication cannot bypass an unresolved task decision")
+        if not respond_run:
+            raise Refused("Publication cannot bypass an unresolved task decision")
+        answered_gate_hold(context, respond_run)
     url = task.get('pr_url')
     if url:
         if not re.fullmatch(r'https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[1-9][0-9]*', url):
@@ -73,6 +75,40 @@ def check(context, branch):
     if len(prs) >= 100:
         raise Refused("Head-branch history exceeded the verification bound")
     return task
+
+
+RUN_ID = re.compile(r'[0-9A-Za-z]{10,64}')
+
+
+def answered_gate_hold(context, run):
+    """Admit `respond --run RUN` only to apply an answered canonical gate (GH271).
+
+    Every decision still holding the task must be an answered ask_user_gate
+    filed by this seat on this task for exactly this native run. Open, foreign
+    or mismatched holds stay fail-closed. Pre-push keeps fencing every hold:
+    renew and acknowledge after the response is recorded, before publication.
+    """
+    if not RUN_ID.fullmatch(run):
+        raise Refused("Answered-decision response needs an exact native run id")
+    page = record(['agentboard', '--url', context['url'], '--agent', context['agent'],
+                   '--model', context['model'], '--harness', context['harness'],
+                   '--json', 'decision', 'list', '--task', context['task']])
+    decisions = page.get('decisions') if isinstance(page, dict) else None
+    if not isinstance(decisions, list) or page.get('next_cursor'):
+        raise Refused("Task decision holds could not be verified")
+    holds = [d for d in decisions if isinstance(d, dict) and d.get('status') in ('open', 'answered')]
+    if not holds:
+        raise Refused("Publication cannot bypass an unresolved task decision")
+    for decision in holds:
+        if decision.get('status') != 'answered':
+            raise Refused("Publication cannot bypass an open task decision")
+        if (decision.get('kind') != 'ask_user_gate' or decision.get('task_id') != context['task']
+                or decision.get('requester_id') != context['agent']
+                or not isinstance(decision.get('answer'), str) or not decision['answer'].strip()):
+            raise Refused("Only this seat's answered gate decision can be applied")
+        gate = decision.get('gate_ref')
+        if not isinstance(gate, str) or gate.split('/', 1)[0] != run or '/' not in gate:
+            raise Refused("Answered decision is bound to a different native gate")
 
 
 def fresh_base(context, head):
@@ -212,6 +248,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['check', 'install', 'hook'])
     parser.add_argument('record', help='task ID, or native hook registry path')
+    parser.add_argument('--respond-run', help='apply an answered gate decision bound to this native run')
     args = parser.parse_args()
     if args.action == 'hook':
         bindings = json.loads(Path(args.record).read_text())
@@ -256,7 +293,7 @@ def main():
                    url=os.environ.get('AGENTBOARD_URL', 'http://localhost:4000'),
                    agent=os.environ['AGENT_ID'], model=os.environ['AGENTBOARD_MODEL'],
                    harness=os.environ['AGENTBOARD_HARNESS'])
-    check(context, branch)
+    check(context, branch, args.respond_run)
     if args.action == 'install':
         install_gate(context, branch, root)
     print('Publication state verified for ' + args.record)
