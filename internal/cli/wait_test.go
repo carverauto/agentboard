@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -85,6 +86,18 @@ func (b *waitBoard) serve(t *testing.T) {
 	})
 }
 
+// observed returns a locked copy of the recorded requests; a watch handler can
+// still be recording after the wait returns.
+func (b *waitBoard) observed() (map[string]string, int) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	queries := make(map[string]string, len(b.queries))
+	for k, v := range b.queries {
+		queries[k] = v
+	}
+	return queries, b.writes
+}
+
 func runWait(t *testing.T, state string, args ...string) (waitWake, error) {
 	t.Helper()
 	root := cli.NewRoot()
@@ -120,8 +133,8 @@ func TestWaitReportsPendingWorkOnceAndIsReadOnly(t *testing.T) {
 		len(wake.Wake.Messages) != 1 || wake.Wake.Messages[0].ID != 7 || len(wake.Wake.Tasks) != 0 {
 		t.Fatalf("pending DM wake %+v err %v", wake, err)
 	}
-	if board.queries["/api/v1/messages/watch"] != "to=fixture-sender&unread=true" {
-		t.Fatalf("message watch query %q", board.queries["/api/v1/messages/watch"])
+	if queries, _ := board.observed(); queries["/api/v1/messages/watch"] != "to=fixture-sender&unread=true" {
+		t.Fatalf("message watch query %q", queries["/api/v1/messages/watch"])
 	}
 
 	// The same unread DM is not reported twice; a claimed or terminal task never wakes.
@@ -129,8 +142,8 @@ func TestWaitReportsPendingWorkOnceAndIsReadOnly(t *testing.T) {
 	if err != nil || wake.Wake.Reason != "timeout" || len(wake.Wake.Messages) != 0 || len(wake.Wake.Tasks) != 0 {
 		t.Fatalf("repeat wait %+v err %v", wake, err)
 	}
-	if board.writes != 0 {
-		t.Fatalf("wait issued %d write requests", board.writes)
+	if _, writes := board.observed(); writes != 0 {
+		t.Fatalf("wait issued %d write requests", writes)
 	}
 }
 
@@ -168,5 +181,108 @@ func TestWaitWakesOnCommitsAfterSubscribing(t *testing.T) {
 	wake, err = runWait(t, state, "--no-tasks")
 	if err != nil || len(wake.Wake.Messages) != 1 || wake.Wake.Messages[0].ID != 9 {
 		t.Fatalf("reconnect DM wake %+v err %v", wake, err)
+	}
+}
+
+func wakeIDs(wake waitWake) (messages []int64, tasks []string) {
+	for _, m := range wake.Wake.Messages {
+		messages = append(messages, m.ID)
+	}
+	for _, task := range wake.Wake.Tasks {
+		tasks = append(tasks, task.ID+" "+task.Trigger)
+	}
+	return messages, tasks
+}
+
+func TestWaitWakesOnUnreportedLowerIDMessage(t *testing.T) {
+	state := filepath.Join(t.TempDir(), "wait.json")
+	board := &waitBoard{messages: [][]string{{`{"messages":[{"id":9,"sender_id":"fixture-peer","kind":"note","task_id":null}]}`}}}
+	board.serve(t)
+	if wake, err := runWait(t, state, "--no-tasks"); err != nil || len(wake.Wake.Messages) != 1 || wake.Wake.Messages[0].ID != 9 {
+		t.Fatalf("first DM wake %+v err %v", wake, err)
+	}
+
+	// A decision answer that committed after a higher-ID peer DM still wakes;
+	// the already reported DM is not repeated.
+	board = &waitBoard{messages: [][]string{{`{"messages":[{"id":5,"sender_id":"fixture-captain","kind":"note","task_id":null},{"id":9,"sender_id":"fixture-peer","kind":"note","task_id":null}]}`}}}
+	board.serve(t)
+	wake, err := runWait(t, state, "--no-tasks")
+	if messages, _ := wakeIDs(wake); err != nil || fmt.Sprint(messages) != "[5]" {
+		t.Fatalf("late lower-ID DM wake %+v err %v", wake, err)
+	}
+}
+
+func TestWaitWakesAgainForANewClaimOrAssignment(t *testing.T) {
+	state := filepath.Join(t.TempDir(), "wait.json")
+	expired := func(claimedAt string) string {
+		return `{"tasks":[{"id":"fixture-task","status":"in_progress","assigner_id":null,"claimed_at":"` + claimedAt + `","claim_expires_at":"` + claimedAt + `","claim_expired":true}]}`
+	}
+	board := &waitBoard{messages: [][]string{{noMessages}}, tasks: [][]string{{expired("2026-01-01T00:00:00Z")}}}
+	board.serve(t)
+	if _, tasks := wakeIDs(mustWait(t, state)); fmt.Sprint(tasks) != "[fixture-task claim.expired]" {
+		t.Fatalf("first expiry %v", tasks)
+	}
+
+	// The seat reclaims and that claim expires too: within one wait.
+	board = &waitBoard{messages: [][]string{{noMessages}}, tasks: [][]string{{
+		`{"tasks":[{"id":"fixture-task","status":"in_progress","assigner_id":null,"claimed_at":"2026-01-02T00:00:00Z","claim_expires_at":"2026-01-02T02:00:00Z","claim_expired":false}]}`,
+		expired("2026-01-02T00:00:00Z"),
+	}}}
+	board.serve(t)
+	if _, tasks := wakeIDs(mustWait(t, state)); fmt.Sprint(tasks) != "[fixture-task claim.expired]" {
+		t.Fatalf("re-expiry after re-claim %v", tasks)
+	}
+
+	// ... and between waits, seen only in the next start snapshot.
+	board = &waitBoard{messages: [][]string{{noMessages}}, tasks: [][]string{{expired("2026-01-03T00:00:00Z")}}}
+	board.serve(t)
+	if _, tasks := wakeIDs(mustWait(t, state)); fmt.Sprint(tasks) != "[fixture-task claim.expired]" {
+		t.Fatalf("re-expiry at start %v", tasks)
+	}
+
+	// An assignment removed and then made again wakes again.
+	assigned := `{"tasks":[{"id":"fixture-task","status":"assigned","assigner_id":"fixture-captain","claimed_at":null,"claim_expires_at":null,"claim_expired":false}]}`
+	board = &waitBoard{messages: [][]string{{noMessages}}, tasks: [][]string{{assigned}}}
+	board.serve(t)
+	if _, tasks := wakeIDs(mustWait(t, state)); fmt.Sprint(tasks) != "[fixture-task task.assigned]" {
+		t.Fatalf("assignment %v", tasks)
+	}
+	board = &waitBoard{messages: [][]string{{noMessages}}, tasks: [][]string{{noTasks, assigned}}}
+	board.serve(t)
+	if _, tasks := wakeIDs(mustWait(t, state)); fmt.Sprint(tasks) != "[fixture-task task.assigned]" {
+		t.Fatalf("reassignment %v", tasks)
+	}
+}
+
+func mustWait(t *testing.T, state string) waitWake {
+	t.Helper()
+	wake, err := runWait(t, state, "--timeout", "5s")
+	if err != nil || wake.Wake.Reason != "event" {
+		t.Fatalf("wait %+v err %v", wake, err)
+	}
+	return wake
+}
+
+func TestWaitTimeoutCoversPreflight(t *testing.T) {
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	t.Cleanup(server.Close)
+	t.Cleanup(func() { close(release) })
+	t.Setenv("AGENTBOARD_URL", server.URL)
+	t.Setenv("AGENTBOARD_TOKEN_FILE", "")
+	t.Setenv("AGENTBOARD_TOKEN", "")
+	t.Setenv("AGENT_ID", "fixture-sender")
+	t.Setenv("AGENTBOARD_MODEL", "fixture-model")
+	t.Setenv("AGENTBOARD_HARNESS", "codex")
+
+	started := time.Now()
+	wake, err := runWait(t, filepath.Join(t.TempDir(), "wait.json"), "--timeout", "300ms")
+	if err != nil || wake.Wake.Reason != "timeout" || time.Since(started) > 3*time.Second {
+		t.Fatalf("preflight timeout %+v err %v after %s", wake, err, time.Since(started))
 	}
 }

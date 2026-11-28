@@ -3,10 +3,11 @@
 ### Requirement: Read-only client wake on committed board events
 The CLI SHALL provide a one-shot wait that follows the caller's own message and
 task watch streams and exits once with a wake record when the caller has an
-unread direct message newer than the last one it reported, an unclaimed
-non-terminal assigned task, or a newly expired claim. It SHALL report work that
-is already pending when it starts or reconnects, SHALL NOT report the same work
-twice, and SHALL NOT acknowledge a message or change a claim.
+unread direct message it has not already reported, an unclaimed non-terminal
+assigned task, or a newly expired claim. It SHALL report work that is already
+pending when it starts or reconnects, SHALL NOT report the same work again in a
+later wait that shares its state, and SHALL NOT acknowledge a message or change
+a claim.
 
 #### Scenario: A DM reaches an idle Claude seat without a timer
 - **WHEN** a peer DM commits while the recipient's wait is running in the background

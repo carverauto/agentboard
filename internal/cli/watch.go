@@ -50,7 +50,7 @@ func (c *commands) watch(cmd *cobra.Command, resource string, q url.Values) erro
 	if resource == "quota" {
 		required = 3
 	}
-	api, err := c.watchClient(cmd, required)
+	api, err := c.watchClient(cmd.Context(), required)
 	if err != nil {
 		return err
 	}
@@ -70,7 +70,7 @@ func (c *commands) watch(cmd *cobra.Command, resource string, q url.Values) erro
 
 // watchClient opens an API client for the caller's own watch streams after
 // checking the caller identity and the server's watch schema floor.
-func (c *commands) watchClient(cmd *cobra.Command, required int) (*client.Client, error) {
+func (c *commands) watchClient(ctx context.Context, required int) (*client.Client, error) {
 	if !config.ValidID(c.cfg.Actor.ID) {
 		return nil, errors.New("Watch requires a valid --agent / AGENT_ID")
 	}
@@ -78,7 +78,7 @@ func (c *commands) watchClient(cmd *cobra.Command, required int) (*client.Client
 	if err != nil {
 		return nil, err
 	}
-	meta, err := api.JSON(cmd.Context(), "GET", "meta", nil, nil)
+	meta, err := api.JSON(ctx, "GET", "meta", nil, nil)
 	if err != nil {
 		api.Close()
 		return nil, err

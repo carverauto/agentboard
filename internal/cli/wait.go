@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/carverauto/agentboard/internal/client"
 	"github.com/spf13/cobra"
 )
 
@@ -33,8 +34,8 @@ func (c *commands) waitCommand() *cobra.Command {
 record and exit 0.
 
 Wakes on: an unread direct message (DMs, task orders and decision answers
-all arrive this way) newer than the last one reported, a task assigned to this
-agent that it has not claimed, and a claim of this agent's that expired.
+all arrive this way) not already reported, a task assigned to this agent that
+it has not claimed, and a claim of this agent's that expired.
 
 Each (re)connect starts from a full snapshot, so work committed between waits
 or during a disconnect is reported at once. A small local state file records
@@ -73,17 +74,13 @@ func defaultWaitStatePath(agent string) (string, error) {
 	return filepath.Join(base, "agentboard", "wait", agent+".json"), nil
 }
 
-// waitState is what earlier waits already reported. MessageID is the highest
-// reported DM; Tasks keeps the last observed wake-relevant flags per task so
-// a wake fires only on a transition into an actionable state.
+// waitState is what earlier waits already reported. Messages holds the
+// reported DM IDs that are still unread, so any other unread DM wakes however
+// its ID compares. Tasks holds the actionable claim identity last observed per
+// task, so a task wakes only on a transition into an actionable state.
 type waitState struct {
-	MessageID int64                    `json:"message_id"`
-	Tasks     map[string]waitTaskFlags `json:"tasks"`
-}
-
-type waitTaskFlags struct {
-	Unclaimed    bool `json:"unclaimed"`
-	ClaimExpired bool `json:"claim_expired"`
+	Messages []int64           `json:"messages"`
+	Tasks    map[string]string `json:"tasks"`
 }
 
 type waitMessage struct {
@@ -94,10 +91,33 @@ type waitMessage struct {
 }
 
 type waitTask struct {
-	ID           string  `json:"id"`
-	Status       string  `json:"status"`
-	ClaimedAt    *string `json:"claimed_at"`
-	ClaimExpired bool    `json:"claim_expired"`
+	ID             string  `json:"id"`
+	Status         string  `json:"status"`
+	Assigner       *string `json:"assigner_id"`
+	ClaimedAt      *string `json:"claimed_at"`
+	ClaimExpiresAt *string `json:"claim_expires_at"`
+	ClaimExpired   bool    `json:"claim_expired"`
+}
+
+// actionable names the task's current actionable condition and the claim or
+// assignment it belongs to, or "" when the task needs nothing from its owner.
+func (t waitTask) actionable() (trigger, key string) {
+	switch {
+	case t.Status == "done" || t.Status == "cancelled":
+		return "", ""
+	case t.ClaimedAt == nil:
+		return "task.assigned", "task.assigned " + deref(t.Assigner)
+	case t.ClaimExpired:
+		return "claim.expired", "claim.expired " + *t.ClaimedAt + " " + deref(t.ClaimExpiresAt)
+	}
+	return "", ""
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 type waitTaskWake struct {
@@ -115,7 +135,7 @@ type waitResult struct {
 }
 
 func loadWaitState(path string) (waitState, error) {
-	state := waitState{Tasks: map[string]waitTaskFlags{}}
+	state := waitState{Tasks: map[string]string{}}
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return state, nil
@@ -127,7 +147,7 @@ func loadWaitState(path string) (waitState, error) {
 		return state, fmt.Errorf("Wait state %s is unreadable; remove it to report all pending work again: %w", path, err)
 	}
 	if state.Tasks == nil {
-		state.Tasks = map[string]waitTaskFlags{}
+		state.Tasks = map[string]string{}
 	}
 	return state, nil
 }
@@ -152,13 +172,13 @@ func saveWaitState(path string, state waitState) error {
 	return os.Rename(tmp.Name(), path)
 }
 
-// waitTracker evaluates snapshots from both streams against what earlier
-// waits reported. The first snapshot that yields work ends the wait.
+// waitTracker compares each snapshot from both streams with the previous
+// observation, which starts from what earlier waits reported. The first
+// snapshot that yields work ends the wait.
 type waitTracker struct {
-	mu       sync.Mutex
-	state    waitState
-	observed map[string]waitTaskFlags
-	result   *waitResult
+	mu     sync.Mutex
+	state  waitState
+	result *waitResult
 }
 
 func (t *waitTracker) messages(records []waitMessage) bool {
@@ -167,18 +187,29 @@ func (t *waitTracker) messages(records []waitMessage) bool {
 	if t.result != nil {
 		return true
 	}
+	reported := map[int64]bool{}
+	for _, id := range t.state.Messages {
+		reported[id] = true
+	}
 	var fresh []waitMessage
+	still := []int64{}
 	for _, m := range records {
-		if m.ID > t.state.MessageID {
+		if reported[m.ID] {
+			still = append(still, m.ID)
+		} else {
 			fresh = append(fresh, m)
 		}
 	}
+	sort.Slice(fresh, func(i, j int) bool { return fresh[i].ID < fresh[j].ID })
+	for _, m := range fresh {
+		still = append(still, m.ID)
+	}
+	sort.Slice(still, func(i, j int) bool { return still[i] < still[j] })
+	t.state.Messages = still
 	if len(fresh) == 0 {
 		return false
 	}
-	sort.Slice(fresh, func(i, j int) bool { return fresh[i].ID < fresh[j].ID })
 	t.result = &waitResult{Reason: "event", Messages: fresh, Tasks: []waitTaskWake{}}
-	t.state.MessageID = fresh[len(fresh)-1].ID
 	return true
 }
 
@@ -188,23 +219,19 @@ func (t *waitTracker) tasks(records []waitTask) bool {
 	if t.result != nil {
 		return true
 	}
-	observed := map[string]waitTaskFlags{}
+	observed := map[string]string{}
 	var wakes []waitTaskWake
 	for _, task := range records {
-		if task.Status == "done" || task.Status == "cancelled" {
+		trigger, key := task.actionable()
+		if key == "" {
 			continue
 		}
-		now := waitTaskFlags{Unclaimed: task.ClaimedAt == nil, ClaimExpired: task.ClaimExpired}
-		observed[task.ID] = now
-		before := t.state.Tasks[task.ID]
-		switch {
-		case now.Unclaimed && !before.Unclaimed:
-			wakes = append(wakes, waitTaskWake{ID: task.ID, Status: task.Status, Trigger: "task.assigned"})
-		case now.ClaimExpired && !before.ClaimExpired:
-			wakes = append(wakes, waitTaskWake{ID: task.ID, Status: task.Status, Trigger: "claim.expired"})
+		observed[task.ID] = key
+		if t.state.Tasks[task.ID] != key {
+			wakes = append(wakes, waitTaskWake{ID: task.ID, Status: task.Status, Trigger: trigger})
 		}
 	}
-	t.observed = observed
+	t.state.Tasks = observed
 	if len(wakes) == 0 {
 		return false
 	}
@@ -218,12 +245,6 @@ func (c *commands) wait(cmd *cobra.Command, statePath string, timeout time.Durat
 	if err != nil {
 		return err
 	}
-	api, err := c.watchClient(cmd, 2)
-	if err != nil {
-		return err
-	}
-	defer api.Close()
-
 	ctx, cancel := context.WithCancel(cmd.Context())
 	if timeout > 0 {
 		ctx, cancel = context.WithTimeout(cmd.Context(), timeout)
@@ -231,9 +252,49 @@ func (c *commands) wait(cmd *cobra.Command, statePath string, timeout time.Durat
 	defer cancel()
 
 	tracker := &waitTracker{state: state}
+	var first error
+	api, err := c.watchClient(ctx, 2)
+	if err != nil {
+		if !errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return err
+		}
+	} else {
+		first = c.followWait(ctx, cancel, cmd.ErrOrStderr(), api, tracker, withTasks)
+		api.Close()
+	}
+
+	tracker.mu.Lock()
+	result := tracker.result
+	state = tracker.state
+	tracker.mu.Unlock()
+
+	if result == nil {
+		if first != nil {
+			return first
+		}
+		if !errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			// Interrupted by the caller (signal or parent context).
+			return cmd.Context().Err()
+		}
+		result = &waitResult{Reason: "timeout", Messages: []waitMessage{}, Tasks: []waitTaskWake{}}
+	}
+	result.Agent = c.cfg.Actor.ID
+	result.ObservedAt = time.Now().UTC().Format(time.RFC3339)
+	if err := c.writeWait(cmd.OutOrStdout(), result); err != nil {
+		return err
+	}
+	if err := saveWaitState(statePath, state); err != nil {
+		return fmt.Errorf("Wake reported but its state could not be saved; the next wait will report it again: %w", err)
+	}
+	return nil
+}
+
+// followWait runs the message stream (and the task stream unless disabled)
+// until one of them reports work, the context ends or a stream fails.
+func (c *commands) followWait(ctx context.Context, cancel context.CancelFunc, stderr io.Writer, api *client.Client, tracker *waitTracker, withTasks bool) error {
 	streams := []func() error{func() error {
 		q := url.Values{"to": {c.cfg.Actor.ID}, "unread": {"true"}}
-		return follow(ctx, cmd.ErrOrStderr(), api, "messages", q, func(line []byte, _ bool) (bool, error) {
+		return follow(ctx, stderr, api, "messages", q, func(line []byte, _ bool) (bool, error) {
 			var snapshot struct {
 				Messages []waitMessage `json:"messages"`
 			}
@@ -246,7 +307,7 @@ func (c *commands) wait(cmd *cobra.Command, statePath string, timeout time.Durat
 	if withTasks {
 		streams = append(streams, func() error {
 			q := url.Values{"owner": {c.cfg.Actor.ID}}
-			return follow(ctx, cmd.ErrOrStderr(), api, "tasks", q, func(line []byte, _ bool) (bool, error) {
+			return follow(ctx, stderr, api, "tasks", q, func(line []byte, _ bool) (bool, error) {
 				var snapshot struct {
 					Tasks []waitTask `json:"tasks"`
 				}
@@ -272,31 +333,7 @@ func (c *commands) wait(cmd *cobra.Command, statePath string, timeout time.Durat
 			first = err
 		}
 	}
-
-	tracker.mu.Lock()
-	result := tracker.result
-	if tracker.observed != nil {
-		tracker.state.Tasks = tracker.observed
-	}
-	state = tracker.state
-	tracker.mu.Unlock()
-
-	if result == nil {
-		if first != nil {
-			return first
-		}
-		if !errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			// Interrupted by the caller (signal or parent context).
-			return cmd.Context().Err()
-		}
-		result = &waitResult{Reason: "timeout", Messages: []waitMessage{}, Tasks: []waitTaskWake{}}
-	}
-	if err := saveWaitState(statePath, state); err != nil {
-		return fmt.Errorf("Wake observed but its state could not be saved; the next wait will report it again: %w", err)
-	}
-	result.Agent = c.cfg.Actor.ID
-	result.ObservedAt = time.Now().UTC().Format(time.RFC3339)
-	return c.writeWait(cmd.OutOrStdout(), result)
+	return first
 }
 
 func (c *commands) writeWait(w io.Writer, result *waitResult) error {

@@ -32,7 +32,7 @@ marks work handled.
 `unread=true`) and `tasks/watch` (`owner=self`) streams and exits after the first
 snapshot that holds new work:
 
-- an unread DM whose ID is above the highest one already reported;
+- an unread DM that was not already reported;
 - a non-terminal task assigned to the caller that has no claim (`task.assigned`);
 - a task whose claim is newly expired (`claim.expired`).
 
@@ -40,9 +40,12 @@ Decision answers already commit a DM to the requester in the answer
 transaction, so they wake through the message rule. `held_by_decision` stays
 true while a decision is answered but unapplied, so it is not a trigger.
 
-A local state file records the highest reported DM ID and the last observed
-per-task flags. A task wakes only on a transition into an actionable state, so
-a seat's own renewals and updates never wake it. The file is advisory: the
+A local state file records the reported DM IDs that are still unread and the
+last observed actionable assignment or claim per task. Tracking IDs rather than
+a high-water mark keeps a decision answer that commits after a higher-ID peer
+DM visible. A task wakes only on a transition into an actionable state, so a
+seat's own renewals and updates never wake it; each snapshot is compared with
+the previous one, and a new assignment or a new claim that expires wakes again. The file is advisory: the
 board stays the authority, unread DMs stay unread until `msg read`, and deleting
 the file reports all pending work again. The first snapshot of every
 (re)connect is a full read of durable state, so work committed between waits or
@@ -112,8 +115,8 @@ conversation, worktree and claim intact.
   as an availability notification and the ledger as the authority.
 - Generation fencing rules out adopting retained evidence as a new attempt.
   Preserve the journal and expose uncertain delivery for reconciliation.
-- `wait` state is per host and per agent ID. Two sessions sharing one agent ID
-  on one host share a state file; only one of them is woken per new DM.
+- `wait` state is per host and per agent ID. Overlapping waits for one agent ID
+  are not coordinated: each can report the same DM. Run one wait per agent.
 
 ## Migration Plan
 
