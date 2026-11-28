@@ -11,9 +11,10 @@ This proposal defines the outbound transport separately from `add-server-wake-in
 - Add a board-wide, default-off webhook configuration with named, explicitly configured HTTPS targets, event subscriptions, mounted signing-key files, and an independent dispatch pause.
 - Capture immutable events and per-target deliveries in the canonical source transaction. Deliver after commit through Oban, with stable event/idempotency identities, fenced claims, bounded retries, retained attempt history, and captain-authorized dead-letter replay.
 - Use HMAC-SHA256 with a Stripe-style `t=<unix>,v1=<hex>` header. Bind timestamp, key identity, event identity, and exact body bytes. Rotate mounted keys without renumbering events or replaying completed work.
+- Use the shared #276 event envelope (`schema_version`, `id`, `type`, `occurred_at`, `source{kind,id,version}`) with canonical references kept separate from routing, attempts and receipts. Webhooks are the external path; ACP/native delivery remains the in-session path with its own receipts.
 - Emit public IDs, board/GitHub URLs, event type, and server-generated summaries only. Exclude free-form question/findings/answer/message bodies, headers, tokens, secrets, and remote response bodies.
 - Deliver `decision.created` first, followed by `decision.answered` and policy-backed `decision.escalated` on the same transport. Follow with canonical PR/CI events; expose unavailable producers explicitly. Preserve the #186 typed coordinator-message adapter and its zero-routine-event rule.
-- Provide non-consuming ledger/attempt reads, per-target readiness, bounded retention policy, and documented receiver verification/deduplication behavior. HTTP acceptance never answers a decision or acknowledges an inbox item.
+- Provide captain-only, non-consuming, board-wide ledger/attempt reads and per-target readiness; retain all ledger history until a separately approved retention policy exists (no pruning in this change); and document receiver verification/deduplication behavior. HTTP acceptance never answers a decision or acknowledges an inbox item.
 
 ## Capabilities
 
@@ -28,6 +29,6 @@ None in the main specification inventory. Preserve decision holds, #156 seat-wak
 
 ## Impact
 
-Phoenix/Ash resources and source actions, additive PostgreSQL migration, an Oban queue/recovery sweep, API/admin inspection/replay surfaces, runtime file-reference configuration, receiver example, and remote integration tests. No broker or new host daemon. Reserve an unused schema ordinal with the coordinator before implementation; this proposal allocates none.
+Phoenix/Ash resources and source actions, additive PostgreSQL migration, an Oban queue/recovery sweep, captain-only API/admin inspection/replay surfaces, runtime file-reference configuration, receiver example, and remote integration tests. No broker or new host daemon. Reserve an unused schema ordinal with the coordinator before implementation; this proposal allocates none.
 
 The first bounded implementation PR is transport plus the three decision producers. Subsequent slices connect PR/CI and coordinator sources under the same capability. A `coordinator.missed` alarm requires the companion liveness contract; it must remain unsupported until that canonical producer exists. No implementation slice alone claims all of #153 complete.

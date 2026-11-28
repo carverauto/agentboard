@@ -23,14 +23,22 @@ The system SHALL capture one immutable event per canonical event-type/source-key
 - **THEN** neither a delivery nor an external POST survives that transaction
 
 ### Requirement: Public reference payloads
-Payloads SHALL contain only version/type/time, public IDs, validated URLs and server-generated summaries, bounded to 16 KiB. They SHALL exclude arbitrary questions, findings, answers, message bodies, credentials and secret material. Delivery telemetry SHALL exclude payload echoes, signature values, target credentials, response bodies and unsanitized exceptions.
+Payloads SHALL use the shared #276 envelope (`schema_version`, `id`, `type`, `occurred_at`, `source{kind,id,version}`) with canonical public references in `refs` and links in `links`, kept separate from routing, attempt and receipt data, and SHALL contain only those fields and server-generated summaries, bounded to 16 KiB. They SHALL exclude arbitrary questions, findings, answers, message bodies, credentials and secret material. Delivery telemetry SHALL exclude payload echoes, signature values, target credentials, response bodies and unsanitized exceptions.
 
 #### Scenario: Question contains sensitive text
 - **WHEN** a request question includes a token or private narrative
 - **THEN** the webhook contains only the public request references and fixed kind summary, never any question substring
 
 ### Requirement: Authenticated safe HTTPS transport
-The sender SHALL use verified HTTPS without redirects, unsafe-address access or DNS re-resolution bypass, and SHALL sign exact bytes with HMAC-SHA256 over timestamp, public key ID, event ID and body. The header SHALL use t/v1 syntax. Keys SHALL be mounted files, never inline config/logs/fixtures. Receivers SHALL enforce freshness, key revocation and constant-time MAC validation before effects.
+The sender SHALL use verified HTTPS without redirects, unsafe-address access or DNS re-resolution bypass, and SHALL sign exact bytes with HMAC-SHA256 over timestamp, public key ID, event ID and body. The header SHALL use t/v1 syntax. Keys SHALL be mounted files under one configured trusted key root, never inline config/logs/fixtures. The reader SHALL accept the Kubernetes Secret volume layout, including its projected symlink chain, only when every hop and the final regular-file target resolve inside the trusted root, and SHALL reject escapes, dangling links, non-regular targets and group/world-writable files. Receivers SHALL enforce freshness, key revocation and constant-time MAC validation before effects.
+
+#### Scenario: Projected Kubernetes key mount
+- **WHEN** the configured key path is a Kubernetes Secret volume entry whose symlinks resolve to a regular file inside the trusted root
+- **THEN** the key is usable for signing
+
+#### Scenario: Symlink escapes the trusted root
+- **WHEN** any hop of the configured key path resolves outside the trusted root
+- **THEN** signing is unavailable, the delivery parks without consuming a send, and no path or target is logged
 
 #### Scenario: Altered or stale delivery
 - **WHEN** a receiver sees changed body/key/event headers or a timestamp outside its 300-second tolerance
@@ -41,15 +49,27 @@ The sender SHALL use verified HTTPS without redirects, unsafe-address access or 
 - **THEN** dispatch fails closed without sending signed data to that destination
 
 ### Requirement: Bounded at-least-once delivery and replay
-The ledger SHALL own generation-fenced claims, attempt history, ten-send/24-hour replay windows, bounded exponential backoff and Retry-After, permanent-error dead letters and exact-ID captain replay. Ambiguous timeout/crash outcomes SHALL retry the same event identity. Replay SHALL preserve immutable event bytes and prior attempts; delivered rows SHALL NOT reset through ordinary replay. Reads SHALL be authorized, paginated and non-consuming.
+The ledger SHALL own generation-fenced claims, attempt history, ten-admitted-send/24-hour replay windows, bounded exponential backoff and Retry-After, permanent-error dead letters and exact-ID captain replay. Every durably admitted send, including one whose outcome is unknown after a timeout or crash, SHALL consume one attempt of the budget. A confirmed 2xx from any attempt SHALL record the delivery as delivered even when it was the final attempt or exhaustion already occurred. Ambiguous timeout/crash outcomes SHALL retry the same event identity while budget remains. Replay SHALL preserve immutable event bytes and prior attempts; delivered rows SHALL NOT reset through ordinary replay. Ledger, attempt and readiness reads SHALL be captain-only in v1, paginated and non-consuming; seat, worker and helper tokens SHALL have no board-wide ledger access. All ledger history SHALL be retained with no pruning until a separately approved retention policy exists.
 
 #### Scenario: Receiver committed but response was lost
 - **WHEN** the sender retries after the receiver committed a delivery and its work item
 - **THEN** the receiver acknowledges the identical event without creating another logical work item
 
 #### Scenario: Retry budget exhausted
-- **WHEN** a delivery reaches ten actual sends or its 24-hour deadline
+- **WHEN** a delivery's tenth admitted send ends non-2xx, failed or unknown, or its 24-hour deadline passes
 - **THEN** it becomes visible as a retained dead letter and sends no more without explicit authorized replay
+
+#### Scenario: Final attempt succeeds
+- **WHEN** the tenth admitted send receives a 2xx, including one confirmed after its lease expired
+- **THEN** the delivery is recorded as delivered, not dead-lettered
+
+#### Scenario: Crash after admission
+- **WHEN** a worker crashes after its attempt was durably admitted, whether or not bytes were sent
+- **THEN** that attempt is retained as outcome unknown and counts toward the ten-send budget, so no eleventh send occurs
+
+#### Scenario: Non-captain reads the ledger
+- **WHEN** a seat, worker or helper token requests board-wide ledger or readiness data
+- **THEN** the request is refused and no delivery rows are returned
 
 #### Scenario: Worker loses its lease
 - **WHEN** an older claimed attempt returns after a newer claim exists

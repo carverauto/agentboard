@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agentboard · signed outbound webhooks proposal</title><style>
-:root{color-scheme:light dark;--ink:#172f48;--muted:#5a6572;--canvas:#edf2f8;--paper:#fff;--line:#cfdae6;--accent:#175bb8;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:16px;line-height:1.65;color:var(--ink);background:var(--canvas)}*{box-sizing:border-box;min-width:0}body{margin:0}main{max-width:1120px;margin:auto;padding:40px 24px 80px}header{padding:24px 0}h1{font-size:clamp(2rem,5vw,3.1rem);line-height:1.13;letter-spacing:-.035em;max-width:760px}h2{font-size:1.4rem;line-height:1.3;margin:2rem 0 .7rem}h3{font-size:1.1rem;margin-top:1.6rem}p,li{max-width:90ch}a{color:var(--accent);overflow-wrap:anywhere}code{font-size:.88em;overflow-wrap:anywhere;white-space:normal}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.9rem}th,td{border-bottom:1px solid var(--line);padding:12px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:var(--canvas)}section,.banner{margin:20px 0;padding:22px;background:var(--paper);border:1px solid var(--line);border-radius:6px;overflow-wrap:anywhere}summary{cursor:pointer;font-size:1.25rem;font-weight:650}details .document{margin-top:24px}.eyebrow{font-size:.8rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted)}.banner{border-left:4px solid var(--accent)}.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.quick article{padding:16px;border:1px solid var(--line);border-radius:4px}.quick strong{display:block;font-size:1.05rem}.quick p{margin:6px 0;color:var(--muted);font-size:.9rem}nav{display:flex;gap:18px;flex-wrap:wrap;margin:24px 0}.diagram svg{width:100%;height:auto}.diagram .c-grid{stroke:none;fill:none}.diagram rect{fill:var(--paper);stroke:var(--line)}.diagram text{fill:var(--ink)}.diagram path,.diagram line{stroke:var(--accent);fill:none}.diagram polygon{fill:var(--accent)}.diagram .c-mask{fill:var(--paper);stroke:none}.diagram .c-security{fill:#e8f2ed}.diagram .t-muted{fill:var(--muted)}.diagram .semantic-sigil{stroke:var(--accent)}.note{color:var(--muted);font-size:.85rem}input[type=checkbox]{accent-color:var(--accent)}@media(prefers-color-scheme:dark){:root{--ink:#e4edf6;--muted:#a4b5c5;--canvas:#152536;--paper:#203246;--line:#3c5268;--accent:#8ebdff}.diagram .c-security{fill:#193f37}}@media(max-width:650px){main{padding:20px 12px 50px}section,.banner{padding:16px}.quick{grid-template-columns:minmax(0,1fr)}table{font-size:.8rem}th,td{padding:8px 4px}}:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
-</style></head><body><main><header><p class="eyebrow">Agentboard / issue #153 / proposal for review</p><h1>Wake the coordinator when a captain decision is requested.</h1><p>Signed HTTPS notifications with durable delivery evidence. This is an implementation proposal; no production endpoint, key or delivery owner changes are authorized.</p></header><div class="quick"><article><strong>First slice: decisions</strong><p>Created, answered and policy-escalated events share one transport.</p></article><article><strong>Default off</strong><p>Operator targets and mounted keys; separate captain deployment decision.</p></article><article><strong>Replay the same event</strong><p>Ten sends / 24 hours; permanent failures retained for authorized replay.</p></article></div><nav><a href="#s0">Proposal</a><a href="#s1">Design</a><a href="#s2">Implementation tasks</a><a href="#s3">Transport requirements</a><a href="#s4">Producer requirements</a></nav><section class="diagram"><h2>Proposed delivery path</h2><svg viewBox="0 0 1210 608" role="img" lang="en" aria-labelledby="archify-diagram-title archify-diagram-description" data-preset="classic" data-quality-profile="showcase">
+:root{color-scheme:light dark;--ink:#172f48;--muted:#5a6572;--canvas:#edf2f8;--paper:#fff;--line:#cfdae6;--accent:#175bb8;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:16px;line-height:1.65;color:var(--ink);background:var(--canvas)}*{box-sizing:border-box;min-width:0}body{margin:0}main{max-width:1120px;margin:auto;padding:40px 24px 80px}header{padding:24px 0}h1{font-size:clamp(2rem,5vw,3.1rem);line-height:1.13;letter-spacing:-.035em;max-width:760px}h2{font-size:1.4rem;line-height:1.3;margin:2rem 0 .7rem}h3{font-size:1.1rem;margin-top:1.6rem}p,li{max-width:90ch}a{color:var(--accent);overflow-wrap:anywhere}code{font-size:.88em;overflow-wrap:anywhere;white-space:normal}pre{overflow-x:auto;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--canvas)}pre code{white-space:pre;overflow-wrap:normal}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.9rem}th,td{border-bottom:1px solid var(--line);padding:12px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:var(--canvas)}section,.banner{margin:20px 0;padding:22px;background:var(--paper);border:1px solid var(--line);border-radius:6px;overflow-wrap:anywhere}summary{cursor:pointer;font-size:1.25rem;font-weight:650}details .document{margin-top:24px}.eyebrow{font-size:.8rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted)}.banner{border-left:4px solid var(--accent)}.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.quick article{padding:16px;border:1px solid var(--line);border-radius:4px}.quick strong{display:block;font-size:1.05rem}.quick p{margin:6px 0;color:var(--muted);font-size:.9rem}nav{display:flex;gap:18px;flex-wrap:wrap;margin:24px 0}.diagram svg{width:100%;height:auto}.diagram .c-grid{stroke:none;fill:none}.diagram rect{fill:var(--paper);stroke:var(--line)}.diagram text{fill:var(--ink)}.diagram path,.diagram line{stroke:var(--accent);fill:none}.diagram polygon{fill:var(--accent)}.diagram .c-mask{fill:var(--paper);stroke:none}.diagram .c-security{fill:#e8f2ed}.diagram .t-muted{fill:var(--muted)}.diagram .semantic-sigil{stroke:var(--accent)}.note{color:var(--muted);font-size:.85rem}input[type=checkbox]{accent-color:var(--accent)}@media(prefers-color-scheme:dark){:root{--ink:#e4edf6;--muted:#a4b5c5;--canvas:#152536;--paper:#203246;--line:#3c5268;--accent:#8ebdff}.diagram .c-security{fill:#193f37}}@media(max-width:650px){main{padding:20px 12px 50px}section,.banner{padding:16px}.quick{grid-template-columns:minmax(0,1fr)}table{font-size:.8rem}th,td{padding:8px 4px}}:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+</style></head><body><main><header><p class="eyebrow">Agentboard / issue #153 / proposal for review</p><h1>Wake the coordinator when a captain decision is requested.</h1><p>Signed HTTPS notifications with durable delivery evidence. This is an implementation proposal; no production endpoint, key or delivery owner changes are authorized.</p></header><div class="quick"><article><strong>First slice: decisions</strong><p>Created, answered and policy-escalated events share one transport.</p></article><article><strong>Default off</strong><p>Operator targets and mounted keys; separate captain deployment decision.</p></article><article><strong>Replay the same event</strong><p>Ten sends / 24 hours; permanent failures retained for authorized replay.</p></article></div><nav><a href="#s0">Proposal</a><a href="#s1">Design</a><a href="#s2">Implementation tasks</a><a href="#s3">Transport requirements</a><a href="#s4">Producer requirements</a><a href="#s5">Verification</a></nav><section class="diagram"><h2>Proposed delivery path</h2><svg viewBox="0 0 1210 608" role="img" lang="en" aria-labelledby="archify-diagram-title archify-diagram-description" data-preset="classic" data-quality-profile="showcase">
         <title id="archify-diagram-title">Signed outbound webhooks · proposed</title>
         <desc id="archify-diagram-description">An architecture diagram generated by Archify.</desc>
         <!-- Definitions -->
@@ -151,327 +151,84 @@
             <text x="372" y="592" class="t-muted" font-size="10" font-weight="500">External</text>
           </g>
         </g>
-      </svg><p class="note">Capture commits with the canonical source; HTTPS runs outside database locks. Transport acceptance and coordinator handling are separate.</p></section><aside class="banner"><strong>Review defaults:</strong> public-reference payloads with fixed summaries; exact revision binding; HMAC signing binds timestamp, key ID, event ID and raw bytes; HTTPS with DNS pinning; no routine DM escalation; remaining PR/CI/liveness producers delivered in explicit later slices.</aside><section id="s0"><details open><summary>Proposal</summary><div class="document"><h1 id="signed-outbound-board-webhooks">Signed outbound board
-webhooks</h1>
+      </svg><p class="note">Capture commits with the canonical source; HTTPS runs outside database locks. Transport acceptance and coordinator handling are separate.</p></section><aside class="banner"><strong>Review defaults:</strong> shared #276 event envelope with public-reference payloads and fixed summaries; captain-only ledger reads; projected-mount keys under a trusted root; unknown outcomes consume the ten-send budget and a 2xx wins; exact revision binding; HMAC signing binds timestamp, key ID, event ID and raw bytes; HTTPS with DNS pinning; no routine DM escalation; remaining PR/CI/liveness producers delivered in explicit later slices.</aside><section id="s0"><details open><summary>Proposal</summary><div class="document"><h1 id="signed-outbound-board-webhooks">Signed outbound board webhooks</h1>
 <h2 id="why">Why</h2>
-<p><a href="https://github.com/carverauto/agentboard/issues/153">Issue
-#153</a> needs a captain decision request to wake an external
-coordinator through a signed POST instead of waiting for its next inbox
-sweep. Existing <code>DecisionWake</code> and <code>Wake.Intent</code>
-records serve host-owned seat delivery; they are not outbound HTTP
-subscriptions. Mattermost delivery is another independent
-projection.</p>
-<p>This proposal defines the outbound transport separately from
-<code>add-server-wake-intents-host-delivery</code>. It requests
-implementation review before product-code changes. It does not authorize
-deployment, key provisioning, endpoint setup, or retirement of any
-polling routine.</p>
+<p><a href="https://github.com/carverauto/agentboard/issues/153">Issue #153</a> needs a captain decision request to wake an external coordinator through a signed POST instead of waiting for its next inbox sweep. Existing <code>DecisionWake</code> and <code>Wake.Intent</code> records serve host-owned seat delivery; they are not outbound HTTP subscriptions. Mattermost delivery is another independent projection.</p>
+<p>This proposal defines the outbound transport separately from <code>add-server-wake-intents-host-delivery</code>. It requests implementation review before product-code changes. It does not authorize deployment, key provisioning, endpoint setup, or retirement of any polling routine.</p>
 <h2 id="what-changes">What Changes</h2>
 <ul>
-<li>Add a board-wide, default-off webhook configuration with named,
-explicitly configured HTTPS targets, event subscriptions, mounted
-signing-key files, and an independent dispatch pause.</li>
-<li>Capture immutable events and per-target deliveries in the canonical
-source transaction. Deliver after commit through Oban, with stable
-event/idempotency identities, fenced claims, bounded retries, retained
-attempt history, and captain-authorized dead-letter replay.</li>
-<li>Use HMAC-SHA256 with a Stripe-style
-<code>t=&lt;unix&gt;,v1=&lt;hex&gt;</code> header. Bind timestamp, key
-identity, event identity, and exact body bytes. Rotate mounted keys
-without renumbering events or replaying completed work.</li>
-<li>Emit public IDs, board/GitHub URLs, event type, and server-generated
-summaries only. Exclude free-form question/findings/answer/message
-bodies, headers, tokens, secrets, and remote response bodies.</li>
-<li>Deliver <code>decision.created</code> first, followed by
-<code>decision.answered</code> and policy-backed
-<code>decision.escalated</code> on the same transport. Follow with
-canonical PR/CI events; expose unavailable producers explicitly.
-Preserve the #186 typed coordinator-message adapter and its
-zero-routine-event rule.</li>
-<li>Provide non-consuming ledger/attempt reads, per-target readiness,
-bounded retention policy, and documented receiver
-verification/deduplication behavior. HTTP acceptance never answers a
-decision or acknowledges an inbox item.</li>
+<li>Add a board-wide, default-off webhook configuration with named, explicitly configured HTTPS targets, event subscriptions, mounted signing-key files, and an independent dispatch pause.</li>
+<li>Capture immutable events and per-target deliveries in the canonical source transaction. Deliver after commit through Oban, with stable event/idempotency identities, fenced claims, bounded retries, retained attempt history, and captain-authorized dead-letter replay.</li>
+<li>Use HMAC-SHA256 with a Stripe-style <code>t=&lt;unix&gt;,v1=&lt;hex&gt;</code> header. Bind timestamp, key identity, event identity, and exact body bytes. Rotate mounted keys without renumbering events or replaying completed work.</li>
+<li>Use the shared #276 event envelope (<code>schema_version</code>, <code>id</code>, <code>type</code>, <code>occurred_at</code>, <code>source{kind,id,version}</code>) with canonical references kept separate from routing, attempts and receipts. Webhooks are the external path; ACP/native delivery remains the in-session path with its own receipts.</li>
+<li>Emit public IDs, board/GitHub URLs, event type, and server-generated summaries only. Exclude free-form question/findings/answer/message bodies, headers, tokens, secrets, and remote response bodies.</li>
+<li>Deliver <code>decision.created</code> first, followed by <code>decision.answered</code> and policy-backed <code>decision.escalated</code> on the same transport. Follow with canonical PR/CI events; expose unavailable producers explicitly. Preserve the #186 typed coordinator-message adapter and its zero-routine-event rule.</li>
+<li>Provide captain-only, non-consuming, board-wide ledger/attempt reads and per-target readiness; retain all ledger history until a separately approved retention policy exists (no pruning in this change); and document receiver verification/deduplication behavior. HTTP acceptance never answers a decision or acknowledges an inbox item.</li>
 </ul>
 <h2 id="capabilities">Capabilities</h2>
 <h3 id="new-capabilities">New Capabilities</h3>
 <ul>
-<li><code>outbound-signed-webhooks</code>: configuration, atomic
-capture, safe transport, rotation, ledger, retries and replay.</li>
-<li><code>outbound-webhook-producers</code>: canonical decision, PR, CI
-and coordinator event adapters with explicit readiness boundaries.</li>
+<li><code>outbound-signed-webhooks</code>: configuration, atomic capture, safe transport, rotation, ledger, retries and replay.</li>
+<li><code>outbound-webhook-producers</code>: canonical decision, PR, CI and coordinator event adapters with explicit readiness boundaries.</li>
 </ul>
 <h3 id="modified-capabilities">Modified Capabilities</h3>
-<p>None in the main specification inventory. Preserve decision holds,
-#156 seat-wake ownership, #186 inbox classification/channel election,
-and existing CI evidence fences.</p>
+<p>None in the main specification inventory. Preserve decision holds, #156 seat-wake ownership, #186 inbox classification/channel election, and existing CI evidence fences.</p>
 <h2 id="impact">Impact</h2>
-<p>Phoenix/Ash resources and source actions, additive PostgreSQL
-migration, an Oban queue/recovery sweep, API/admin inspection/replay
-surfaces, runtime file-reference configuration, receiver example, and
-remote integration tests. No broker or new host daemon. Reserve an
-unused schema ordinal with the coordinator before implementation; this
-proposal allocates none.</p>
-<p>The first bounded implementation PR is transport plus the three
-decision producers. Subsequent slices connect PR/CI and coordinator
-sources under the same capability. A <code>coordinator.missed</code>
-alarm requires the companion liveness contract; it must remain
-unsupported until that canonical producer exists. No implementation
-slice alone claims all of #153 complete.</p>
+<p>Phoenix/Ash resources and source actions, additive PostgreSQL migration, an Oban queue/recovery sweep, captain-only API/admin inspection/replay surfaces, runtime file-reference configuration, receiver example, and remote integration tests. No broker or new host daemon. Reserve an unused schema ordinal with the coordinator before implementation; this proposal allocates none.</p>
+<p>The first bounded implementation PR is transport plus the three decision producers. Subsequent slices connect PR/CI and coordinator sources under the same capability. A <code>coordinator.missed</code> alarm requires the companion liveness contract; it must remain unsupported until that canonical producer exists. No implementation slice alone claims all of #153 complete.</p>
 </div></details></section><section id="s1"><details open><summary>Design</summary><div class="document"><h1 id="design">Design</h1>
 <h2 id="evidence-and-boundaries">Evidence and boundaries</h2>
-<p>Baseline is the freshly fetched <code>origin/main</code> used to
-create <code>feat/outbound-signed-webhooks</code>; see verification.md
-for the exact SHA. <code>Decisions.request_locked/4</code> creates the
-request, blocks the task, records its event and enqueues decision-policy
-work in one transaction. <code>answer_locked/5</code> captures the
-canonical answer/message/event/wake atomically.
-<code>DecisionPolicy.apply_transaction/2</code> retains an evaluation
-ledger with <code>answered</code> or <code>escalated</code> outcomes.
-These are capture seams, not invitations to send HTTP under source
-locks.</p>
-<p><code>Delivery.Polling.commit_observation/2</code> and
-<code>WorkflowMonitor.record_result/4</code> fence canonical
-PR/default-branch workflow observations. The transport must consume only
-accepted observations, never inbound webhook bodies or an unfenced
-GitHub response. <code>Coordinator</code> currently exposes
-decision-only attention/handling; it does not provide a canonical
-missed-cadence alarm.</p>
-<p>The #186 proposal in
-<code>add-coordinator-inbox-triage/design.md</code>, sections 5–7,
-requires one public-ID escalation per Message ID, zero routine
-coordinator events, source-first lock ordering, and fencing any generic
-#156 wake before channel migration. Do not implement a generic “all
-unread DMs” producer that violates this contract. Optional
-blockers/claim-expiry notifications also need exact canonical
-occurrences and channel ownership; this change does not infer blockers
-from note text or acquire a second wake owner.</p>
+<p>Baseline is the freshly fetched <code>origin/main</code> used to create the proposal branch; the Verification section (verification.md) records the exact SHA. <code>Decisions.request_locked/4</code> creates the request, blocks the task, records its event and enqueues decision-policy work in one transaction. <code>answer_locked/5</code> captures the canonical answer/message/event/wake atomically. <code>DecisionPolicy.apply_transaction/2</code> retains an evaluation ledger with <code>answered</code> or <code>escalated</code> outcomes. These are capture seams, not invitations to send HTTP under source locks.</p>
+<p><code>Delivery.Polling.commit_observation/2</code> and <code>WorkflowMonitor.record_result/4</code> fence canonical PR/default-branch workflow observations. The transport must consume only accepted observations, never inbound webhook bodies or an unfenced GitHub response. <code>Coordinator</code> currently exposes decision-only attention/handling; it does not provide a canonical missed-cadence alarm.</p>
+<p>The #186 proposal in <code>add-coordinator-inbox-triage/design.md</code>, sections 5–7, requires one public-ID escalation per Message ID, zero routine coordinator events, source-first lock ordering, and fencing any generic #156 wake before channel migration. Do not implement a generic “all unread DMs” producer that violates this contract. Optional blockers/claim-expiry notifications also need exact canonical occurrences and channel ownership; this change does not infer blockers from note text or acquire a second wake owner.</p>
 <h2 id="1-configuration-and-rollout">1. Configuration and rollout</h2>
-<p>Proposed operator inputs:
-<code>AGENTBOARD_OUTBOUND_WEBHOOKS_ENABLED=false</code>,
-<code>AGENTBOARD_OUTBOUND_WEBHOOKS_PAUSED=true</code>, and
-<code>AGENTBOARD_OUTBOUND_WEBHOOK_TARGETS_FILE</code>. The last points
-to a bounded JSON manifest of at most eight targets, each containing a
-stable public <code>id</code>, HTTPS <code>url</code>, event allowlist,
-<code>key_id</code>, and <code>secret_file</code>. No key bytes are
-accepted inline. The existing
-<code>AGENTBOARD_WORKFLOW_WEBHOOK_SECRET_FILE</code> remains
-inbound-only and is never reused implicitly.</p>
-<p>Effective capture requires board enablement and a valid subscribed
-target. Dispatch additionally requires an unpaused board, matching
-target revision and usable mounted secret. Off captures nothing and
-never backfills historical transitions. A dispatch pause retains pending
-work and stops new claim admission; an already admitted HTTP attempt may
-finish. Pause is not an atomic revocation of bytes already sent. Resume
-sends eligible retained deliveries, subject to age/attempt bounds. A
-global disable stops new capture and dispatch while preserving
-ledger/history.</p>
-<p>Load a validated target revision before capture; record only target
-ID and a revision digest in the ledger, never secret paths or
-credential-bearing URLs. A changed URL, key identity or subscription
-manifest produces a new revision. Old pending deliveries park as
-<code>configuration_changed</code> until an authorized exact-ID replay
-binds them to the approved new revision; they never silently follow an
-edited destination. Secret rotation with the same key ID is forbidden;
-changing key material requires a new key ID/revision. Reject malformed
-manifests, duplicate IDs, unknown event names and unsafe destinations
-with reason codes; never log manifest contents.</p>
-<p>The first release uses operator file configuration and read-only
-readiness plus captain replay controls. Secret creation/admin
-provisioning UX from #138 is a separate follow-up; do not invent a CLI
-that returns mounted key contents. Deployment and target/key
-provisioning need their own captain decision after a reviewed PR exists.
-Keep existing coordinator sweeps and native nudges until a separately
-approved live cutover.</p>
-<h2 id="2-event-and-delivery-identities">2. Event and delivery
-identities</h2>
-<p>Capture an immutable <code>WebhookEvent</code> under a unique
-<code>(event_type, source_key)</code> and one
-<code>WebhookDelivery</code> under <code>(event_id, target_id)</code>.
-Store exact JSON bytes and their SHA-256 once. Do not reserialize on
-retries, and do not put timestamps generated at dispatch into the body.
-Every target retry/replay preserves the logical event UUID, payload hash
-and receiver idempotency key <code>agentboard:event:&lt;uuid&gt;</code>.
-Per-target delivery UUIDs distinguish sender ledger entries, not
-separate coordinator work items.</p>
+<p>Proposed operator inputs: <code>AGENTBOARD_OUTBOUND_WEBHOOKS_ENABLED=false</code>, <code>AGENTBOARD_OUTBOUND_WEBHOOKS_PAUSED=true</code>, and <code>AGENTBOARD_OUTBOUND_WEBHOOK_TARGETS_FILE</code>. The last points to a bounded JSON manifest of at most eight targets, each containing a stable public <code>id</code>, HTTPS <code>url</code>, event allowlist, <code>key_id</code>, and <code>secret_file</code>. A separate <code>AGENTBOARD_OUTBOUND_WEBHOOK_SECRETS_DIR</code> names the one trusted key root; every <code>secret_file</code> must be a path under it. No key bytes are accepted inline. The existing <code>AGENTBOARD_WORKFLOW_WEBHOOK_SECRET_FILE</code> remains inbound-only and is never reused implicitly.</p>
+<p>Effective capture requires board enablement and a valid subscribed target. Dispatch additionally requires an unpaused board, matching target revision and usable mounted secret. Off captures nothing and never backfills historical transitions. A dispatch pause retains pending work and stops new claim admission; an already admitted HTTP attempt may finish. Pause is not an atomic revocation of bytes already sent. Resume sends eligible retained deliveries, subject to age/attempt bounds. A global disable stops new capture and dispatch while preserving ledger/history.</p>
+<p>Load a validated target revision before capture; record only target ID and a revision digest in the ledger, never secret paths or credential-bearing URLs. A changed URL, key identity or subscription manifest produces a new revision. Old pending deliveries park as <code>configuration_changed</code> until an authorized exact-ID replay binds them to the approved new revision; they never silently follow an edited destination. Secret rotation with the same key ID is forbidden; changing key material requires a new key ID/revision. Reject malformed manifests, duplicate IDs, unknown event names and unsafe destinations with reason codes; never log manifest contents.</p>
+<p>The first release uses operator file configuration and captain-only readiness plus captain replay controls. Secret creation/admin provisioning UX from #138 is a separate follow-up; do not invent a CLI that returns mounted key contents. Deployment and target/key provisioning need their own captain decision after a reviewed PR exists. Keep existing coordinator sweeps and native nudges until a separately approved live cutover.</p>
+<h2 id="2-event-and-delivery-identities">2. Event and delivery identities</h2>
+<p>Capture an immutable <code>WebhookEvent</code> under a unique <code>(event_type, source_kind, source_id, source_version)</code> and one <code>WebhookDelivery</code> under <code>(event_id, target_id)</code>. Store exact JSON bytes and their SHA-256 once. Do not reserialize on retries, and do not put timestamps generated at dispatch into the body. Every target retry/replay preserves the logical event UUID, payload hash and receiver idempotency key <code>agentboard:event:&lt;uuid&gt;</code>. Per-target delivery UUIDs distinguish sender ledger entries, not separate coordinator work items.</p>
+<p>The body is a projection of the shared #276 event envelope agreed with the native-wake work: <code>schema_version</code>, <code>id</code>, <code>type</code>, <code>occurred_at</code> and <code>source{kind,id,version}</code> identify one canonical occurrence; canonical public references sit in <code>refs</code>, links in <code>links</code>. Routing and delivery data (target ID, delivery/attempt IDs, key ID, signature, timestamps of sends, receipts) never enter the body; they live only in headers and the sender ledger. Every target, retry and replay correlates to the same <code>id</code>. <code>source.kind</code> names the canonical source (<code>decision</code>, <code>decision_policy_evaluation</code>, later <code>pull_request</code>, <code>workflow_run</code>); <code>source.id</code> is its public ID; <code>source.version</code> is the canonical revision of that source captured with the transition. <code>(type, source.kind, source.id, source.version)</code> is the capture uniqueness key. <code>decision.applied</code>, if ever exposed, comes only from the canonical applied transition, never from a transport receipt. The umbrella #276 change owns the shared schema; this transport projects it.</p>
 <p>Example body shape (placeholders, not fixture credentials):</p>
-<table>
-<thead>
-<tr>
-<th>Wire field</th>
-<th>Example value</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>schema_version</code></td>
-<td>1</td>
-</tr>
-<tr>
-<td><code>id</code></td>
-<td><event UUID></td>
-</tr>
-<tr>
-<td><code>type</code></td>
-<td>decision.created</td>
-</tr>
-<tr>
-<td><code>occurred_at</code></td>
-<td><canonical source time></td>
-</tr>
-<tr>
-<td><code>decision_id</code></td>
-<td><decision UUID></td>
-</tr>
-<tr>
-<td><code>task_id</code></td>
-<td><public task ID></td>
-</tr>
-<tr>
-<td><code>agent_id</code></td>
-<td><public requester ID></td>
-</tr>
-<tr>
-<td><code>summary</code></td>
-<td>Captain approval requested</td>
-</tr>
-<tr>
-<td><code>board_url</code></td>
-<td><a
-href="https://agentboard.example.com/tasks/">https://agentboard.example.com/tasks/</a><encoded task ID></td>
-</tr>
-</tbody>
-</table>
-<p>The summary is selected from server constants by event/decision kind.
-Never truncate and forward raw question text: truncation is not
-redaction. The consumer fetches the actual question through its
-separately authorized board API. Optional fields for other event types
-are public source IDs and canonical HTTPS links only. JSON is bounded to
-16 KiB; links derive from configured public board origin and validated
-canonical GitHub identities, with path segments encoded. Configuration
-supplies destination URLs, never the event body. Tokens, paths,
-question/findings/answer/body content and error text are absent from
-payload and telemetry.</p>
-<p>Capture runs after canonical source mutation under the existing
-task/decision or PR observation lock order, before commit, taking
-event/outbox locks last. No callback from an outbox claim into a source
-transaction. Uniqueness adopts the retained identical event; same source
-key with different immutable bytes is an explicit conflict. Failure to
-persist a subscribed event rolls back its source transaction;
-network/config-secret availability is checked later and cannot roll back
-committed board work. Configuration invalidity is surfaced as readiness
-failure rather than silently accepting an enabled but lossy capture
-mode.</p>
-<h2 id="3-signature-and-receiver-contract">3. Signature and receiver
-contract</h2>
-<p>Headers: <code>Content-Type: application/json</code>,
-<code>Agentboard-Signature: t=&lt;unix&gt;,v1=&lt;lowercase hex&gt;</code>,
-<code>Agentboard-Key-Id: &lt;public key ID&gt;</code>,
-<code>Agentboard-Event-Id: &lt;event UUID&gt;</code>, and
-<code>Idempotency-Key: agentboard:event:&lt;uuid&gt;</code>. Key IDs use
-a bounded ASCII slug, event UUIDs canonical lowercase, timestamps
-decimal seconds. Reject ambiguous/multiple header values. TLS
-verification is always enabled.</p>
+<pre class="json"><code>{
+  &quot;schema_version&quot;: 1,
+  &quot;id&quot;: &quot;&lt;event UUID&gt;&quot;,
+  &quot;type&quot;: &quot;decision.created&quot;,
+  &quot;occurred_at&quot;: &quot;&lt;canonical source time&gt;&quot;,
+  &quot;source&quot;: {
+    &quot;kind&quot;: &quot;decision&quot;,
+    &quot;id&quot;: &quot;&lt;decision UUID&gt;&quot;,
+    &quot;version&quot;: &quot;&lt;canonical source revision&gt;&quot;
+  },
+  &quot;refs&quot;: {
+    &quot;decision_id&quot;: &quot;&lt;decision UUID&gt;&quot;,
+    &quot;task_id&quot;: &quot;&lt;public task ID&gt;&quot;,
+    &quot;agent_id&quot;: &quot;&lt;public requester ID&gt;&quot;
+  },
+  &quot;summary&quot;: &quot;Captain approval requested&quot;,
+  &quot;links&quot;: {
+    &quot;board&quot;: &quot;https://agentboard.example.com/tasks/&lt;encoded task ID&gt;&quot;
+  }
+}</code></pre>
+<p>The summary is selected from server constants by event/decision kind. Never truncate and forward raw question text: truncation is not redaction. The consumer fetches the actual question through its separately authorized board API. Optional fields for other event types are public source IDs and canonical HTTPS links only. JSON is bounded to 16 KiB; links derive from configured public board origin and validated canonical GitHub identities, with path segments encoded. Configuration supplies destination URLs, never the event body. Tokens, paths, question/findings/answer/body content and error text are absent from payload and telemetry.</p>
+<p>Capture runs after canonical source mutation under the existing task/decision or PR observation lock order, before commit, taking event/outbox locks last. No callback from an outbox claim into a source transaction. Uniqueness adopts the retained identical event; same source key with different immutable bytes is an explicit conflict. Failure to persist a subscribed event rolls back its source transaction; network/config-secret availability is checked later and cannot roll back committed board work. Configuration invalidity is surfaced as readiness failure rather than silently accepting an enabled but lossy capture mode.</p>
+<h2 id="3-signature-and-receiver-contract">3. Signature and receiver contract</h2>
+<p>Headers: <code>Content-Type: application/json</code>, <code>Agentboard-Signature: t=&lt;unix&gt;,v1=&lt;lowercase hex&gt;</code>, <code>Agentboard-Key-Id: &lt;public key ID&gt;</code>, <code>Agentboard-Event-Id: &lt;event UUID&gt;</code>, and <code>Idempotency-Key: agentboard:event:&lt;uuid&gt;</code>. Key IDs use a bounded ASCII slug, event UUIDs canonical lowercase, timestamps decimal seconds. Reject ambiguous/multiple header values. TLS verification is always enabled.</p>
 <p>The signature is HMAC-SHA256 of the UTF-8 bytes:</p>
-<p>Signing input:
-<code>&lt;timestamp&gt;.&lt;key_id&gt;.&lt;event_id&gt;.&lt;exact raw JSON body&gt;</code></p>
-<p>This intentionally extends Stripe's <code>timestamp.body</code>
-signing input to bind the public key ID and event ID; only the header
-layout is Stripe-style. Document this difference prominently in the
-receiver example. The key ID and event header must match configured
-verifier identity and body ID respectively. The receiver looks up an
-allowed, non-revoked key, enforces a 300-second timestamp tolerance,
-computes the signature over raw bytes, and compares the 32-byte MAC in
-constant time before parsing/acting. The sender chooses a new
-timestamp/signature for each attempt. Raw HMAC bytes never enter logs or
-ledger.</p>
-<p>Mounted secret files contain one bounded key with at least 32 bytes
-of entropy, created by the operator; use a documented newline convention
-rather than arbitrary whitespace trimming. Reject symlinks/non-regular
-files, unexpected permissions and oversized/empty keys; report only
-<code>signing_unavailable</code>. Read at attempt time, keep bytes in
-process memory only for signing, and never persist them. Tests generate
-ephemeral keys during execution; no secret-valued fixtures or known
-signing secrets are committed.</p>
-<p>Rotation stages the new public key ID/verifier first, retains the
-previous verifier for the explicitly approved overlap, then switches the
-sender manifest. Pending old-revision deliveries require explicit replay
-binding; successes stay delivered. Revocation removes the verifier
-immediately; no unsigned fallback. Retain key IDs and revisions in
-attempt history, with no key contents. The deployment decision owns the
-overlap duration and actual file provisioning.</p>
-<p>The receiver atomically persists
-<code>(event_id, payload_sha256)</code> and one durable coordinator work
-item before returning 2xx. An identical duplicate returns 2xx without
-another work item; same ID/different bytes is rejected/audited. A crash
-before commit retries; a crash after commit before response
-deduplicates. The work executor also retains invocation uncertainty,
-rather than blindly rerunning an accepted item after restart. A webhook
-is notification evidence, not permission to answer, merge, deploy or
-apply linked instructions. HTTP 2xx means accepted, not handled; board
-inbox/decision acknowledgements remain separate.</p>
-<h2 id="4-https-destination-safeguards">4. HTTPS destination
-safeguards</h2>
-<p>Targets are operator-controlled, exact HTTPS URLs without userinfo,
-query, fragment or embedded credentials. No redirects, proxy inheritance
-or insecure TLS fallback. Bound connect/receive and total request time
-to ten seconds, response bytes to 4 KiB, and concurrent sends to two per
-board. Drop response bodies after classification; never include them in
-an exception/log. Reject loopback, private, link-local, multicast,
-unspecified and metadata-service addresses, including IPv6 and
-IPv4-mapped forms. Explicit private-network support is outside v1; no
-“allow all” switch.</p>
-<p>Resolve and validate every returned address for each attempt. Pin the
-chosen validated address for that connection while preserving the
-configured hostname for SNI and certificate validation, so a second DNS
-lookup cannot bypass admission. If the available HTTP client cannot
-prove DNS pinning, target readiness is unsupported and dispatch stays
-disabled; unit URL validation alone is insufficient. Real transport
-tests use a disposable remote HTTPS receiver under a test-only injected
-resolver/transport boundary and never relax production validation.</p>
-<h2 id="5-delivery-retries-and-dead-letters">5. Delivery, retries and
-dead letters</h2>
-<p>Use the existing Oban infrastructure with one small dedicated queue,
-plus a minute-scale bounded pending-state repair job. Jobs carry only
-delivery UUID. The ledger, not the job schedule, owns attempts. A claim
-increments a generation and reserves a 60-second lease under a row lock;
-an overlapping worker cannot send. Admission rechecks pause, target
-revision, age and attempt limits. HTTP and signing occur outside the
-transaction. A result commits only against the exact generation/claim
-token; expired results cannot overwrite a newer attempt. Expired claims
-become <code>outcome_unknown</code> and retry the same logical event
-after the lease, retaining the ambiguous attempt.</p>
-<p>Proposed policy: at most ten actual sends per replay generation and
-at most 24 hours from admission/replay. Backoff starts at 60 seconds,
-doubles to a 3600-second cap, and adds up to 20% positive jitter. HTTP
-429 honors a valid Retry-After capped at one hour and bounded by
-remaining event age; malformed values use normal backoff. Connection
-failures/timeouts, 408 and 5xx retry. Other non-2xx statuses, including
-redirects and authentication failures, dead-letter immediately. Any 2xx
-records transport acceptance. Missing config/secret parks without
-consuming a physical-send attempt, but the 24-hour deadline still
-applies. Readiness failure does not produce tight retry loops.</p>
-<p>States are <code>pending</code>, <code>sending</code>,
-<code>retry_wait</code>, <code>parked</code>, <code>delivered</code> and
-<code>dead_letter</code>. Immutable attempt rows retain started/finished
-times, sequence, claim generation, key ID, target revision, sanitized
-outcome code, HTTP status and next eligibility; no headers, body echoes
-or exception text. Non-consuming paginated reads filter
-pending/dead-letter state before limiting, expose oldest due age and
-per-target counts, and never read/ack source messages. The repair sweep
-searches due/expired state with bounded keyset pagination, not a max-ID
-watermark; lower-ID late commits remain discoverable.</p>
-<p>Captain-authorized replay names exact dead-letter/parked delivery
-IDs, records actor/reason/new target revision, resets the bounded replay
-window, and retains all prior attempts. Replay keeps the
-event/body/idempotency identity. Delivered rows cannot be reset through
-ordinary replay. No unrestricted replay-all or automatic redirect
-adoption. Retain dead letters and event identity until explicit future
-retention policy; initially retain all ledger rows and document that
-installations need a future bounded pruning/archive policy. Do not prune
-receiver dedup keys while replay remains possible.</p>
-<h2 id="6-producer-matrix-and-implementation-order">6. Producer matrix
-and implementation order</h2>
+<pre class="text"><code>&lt;timestamp&gt;.&lt;key_id&gt;.&lt;event_id&gt;.&lt;exact raw JSON body&gt;</code></pre>
+<p>This intentionally extends Stripe's <code>timestamp.body</code> signing input to bind the public key ID and event ID; only the header layout is Stripe-style. Document this difference prominently in the receiver example. The key ID and event header must match configured verifier identity and body ID respectively. The receiver looks up an allowed, non-revoked key, enforces a 300-second timestamp tolerance, computes the signature over raw bytes, and compares the 32-byte MAC in constant time before parsing/acting. The sender chooses a new timestamp/signature for each attempt. Raw HMAC bytes never enter logs or ledger.</p>
+<p>Mounted secret files contain one bounded key with at least 32 bytes of entropy, created by the operator; use a documented newline convention rather than arbitrary whitespace trimming. The approved layout is a Kubernetes Secret volume (projected <code>..data</code> symlink chain, as in the inbound workflow-hook mount) under the configured trusted key root. Resolve the configured path fully at read time and accept it only when every symlink hop and the final target stay inside the trusted root's real path and the final target is a regular file that is not group- or world-writable. Reject any resolution that escapes the root, dangling or looping links, non-regular targets, and oversized/empty keys; report only <code>signing_unavailable</code>, never the path or link target. Read at attempt time, keep bytes in process memory only for signing, and never persist them. Tests generate ephemeral keys during execution; no secret-valued fixtures or known signing secrets are committed.</p>
+<p>Rotation stages the new public key ID/verifier first, retains the previous verifier for the explicitly approved overlap, then switches the sender manifest. Pending old-revision deliveries require explicit replay binding; successes stay delivered. Revocation removes the verifier immediately; no unsigned fallback. Retain key IDs and revisions in attempt history, with no key contents. The deployment decision owns the overlap duration and actual file provisioning.</p>
+<p>The receiver atomically persists <code>(event_id, payload_sha256)</code> and enqueues one durable coordinator work item before returning 2xx. Recovery of coordinator invocations after that enqueue belongs to the handling owner, not to this transport. An identical duplicate returns 2xx without another work item; same ID/different bytes is rejected/audited. A crash before commit retries; a crash after commit before response deduplicates. A webhook is notification evidence, not permission to answer, merge, deploy or apply linked instructions. HTTP 2xx means accepted, not handled; board inbox/decision acknowledgements remain separate.</p>
+<h2 id="4-https-destination-safeguards">4. HTTPS destination safeguards</h2>
+<p>Targets are operator-controlled, exact HTTPS URLs without userinfo, query, fragment or embedded credentials. No redirects, proxy inheritance or insecure TLS fallback. Bound connect/receive and total request time to ten seconds, response bytes to 4 KiB, and concurrent sends to two per board. Drop response bodies after classification; never include them in an exception/log. Reject loopback, private, link-local, multicast, unspecified and metadata-service addresses, including IPv6 and IPv4-mapped forms. Explicit private-network support is outside v1; no “allow all” switch.</p>
+<p>Resolve and validate every returned address for each attempt. Pin the chosen validated address for that connection while preserving the configured hostname for SNI and certificate validation, so a second DNS lookup cannot bypass admission. If the available HTTP client cannot prove DNS pinning, target readiness is unsupported and dispatch stays disabled; unit URL validation alone is insufficient. Real transport tests use a disposable remote HTTPS receiver under a test-only injected resolver/transport boundary and never relax production validation.</p>
+<h2 id="5-delivery-retries-and-dead-letters">5. Delivery, retries and dead letters</h2>
+<p>Use the existing Oban infrastructure with one small dedicated queue, plus a minute-scale bounded pending-state repair job. Jobs carry only delivery UUID. The ledger, not the job schedule, owns attempts. A claim increments a generation and reserves a 60-second lease under a row lock; an overlapping worker cannot send. Admission rechecks pause, target revision, age and attempt limits. Budget is charged at send admission: the claim commit durably reserves one attempt row, and every reserved attempt counts against the ten-send budget whatever its outcome, including <code>outcome_unknown</code> after a crash or lost lease, even if the crash happened before bytes left the host. This keeps the cap strict at the cost of occasionally spending an attempt that never transmitted. HTTP and signing occur outside the transaction. A non-2xx or failure result commits only against the exact generation/claim token; expired results cannot overwrite a newer attempt. Expired claims become <code>outcome_unknown</code> and retry the same logical event after the lease, retaining the ambiguous attempt. A confirmed 2xx always wins: any attempt of the delivery that commits a 2xx records <code>delivered</code>, even if it was the tenth attempt, its lease had expired, or exhaustion had already moved the row to <code>dead_letter</code>; <code>delivered</code> is terminal and later results are recorded on their attempt rows only.</p>
+<p>Proposed policy: at most ten admitted sends per replay generation and at most 24 hours from admission/replay. Exhaustion is evaluated after the tenth attempt's outcome is known (or becomes <code>outcome_unknown</code>): only a non-2xx, failed or unknown tenth outcome moves the delivery to <code>dead_letter</code>. Backoff starts at 60 seconds, doubles to a 3600-second cap, and adds up to 20% positive jitter. HTTP 429 honors a valid Retry-After capped at one hour and bounded by remaining event age; malformed values use normal backoff. Connection failures/timeouts, 408 and 5xx retry. Other non-2xx statuses, including redirects and authentication failures, dead-letter immediately. Any 2xx records transport acceptance. Missing config/secret parks without consuming a physical-send attempt, but the 24-hour deadline still applies. Readiness failure does not produce tight retry loops.</p>
+<p>States are <code>pending</code>, <code>sending</code>, <code>retry_wait</code>, <code>parked</code>, <code>delivered</code> and <code>dead_letter</code>. Immutable attempt rows retain started/finished times, sequence, claim generation, key ID, target revision, sanitized outcome code, HTTP status and next eligibility; no headers, body echoes or exception text. Ledger, attempt and readiness reads are captain-only in v1: they sit behind the existing captain boundary in <code>Agentboard.Auth.ApiAuthPolicy</code> for both API and admin/LiveView surfaces, because board-wide rows reveal when any task entered a captain gate, which target received it, whether it failed and who authorized replay. Seat, worker and helper tokens receive no board-wide ledger or readiness access; a seat continues to see its own decision through existing decision reads. The captain sees all sanitized ledger fields (IDs, states, timestamps, target ID/revision digest, key ID, outcome code, HTTP status, replay actor/reason); no role can read secrets, secret paths, headers, signatures or bodies through these surfaces. Non-consuming paginated reads filter pending/dead-letter state before limiting, expose oldest due age and per-target counts, and never read/ack source messages. The repair sweep searches due/expired state with bounded keyset pagination, not a max-ID watermark; lower-ID late commits remain discoverable.</p>
+<p>Captain-authorized replay names exact dead-letter/parked delivery IDs, records actor/reason/new target revision, resets the bounded replay window, and retains all prior attempts. Replay keeps the event/body/idempotency identity. Delivered rows cannot be reset through ordinary replay. No unrestricted replay-all or automatic redirect adoption. Retain all events, deliveries, attempts, dead letters and replay records; this change adds no expiry, pruning or archive. Ledger growth is therefore unbounded until a separately authorized retention policy defines a horizon. Receivers must likewise keep dedup keys while replay remains possible. Any future pruning requires its own approval.</p>
+<h2 id="6-producer-matrix-and-implementation-order">6. Producer matrix and implementation order</h2>
 <table>
 <thead>
 <tr>
@@ -483,388 +240,234 @@ and implementation order</h2>
 <tbody>
 <tr>
 <td><code>decision.created</code></td>
-<td>New canonical request UUID, including promotion; exact request
-retries emit nothing new.</td>
+<td>New canonical request UUID, including promotion; exact request retries emit nothing new.</td>
 <td>First required</td>
 </tr>
 <tr>
 <td><code>decision.answered</code></td>
-<td>First canonical answer transition per request UUID, including
-approved policy answers; ack is not an answer event.</td>
+<td>First canonical answer transition per request UUID, including approved policy answers; ack is not an answer event.</td>
 <td>First</td>
 </tr>
 <tr>
 <td><code>decision.escalated</code></td>
-<td>Immutable policy ledger UUID with result <code>escalated</code>; no
-prose inference or synthetic escalation of every open request.</td>
+<td>Immutable policy ledger UUID with result <code>escalated</code>; no prose inference or synthetic escalation of every open request.</td>
 <td>First</td>
 </tr>
 <tr>
 <td><code>pr.merged</code></td>
-<td>Accepted merged observation for canonical PR; unique first merge
-occurrence, independent of CI passing.</td>
+<td>Accepted merged observation for canonical PR; unique first merge occurrence, independent of CI passing.</td>
 <td>Second</td>
 </tr>
 <tr>
 <td><code>pr.conflicted</code></td>
-<td>Accepted canonical conflict episode/head/base identity; stable polls
-emit nothing new, a new episode can notify.</td>
+<td>Accepted canonical conflict episode/head/base identity; stable polls emit nothing new, a new episode can notify.</td>
 <td>Second</td>
 </tr>
 <tr>
 <td><code>ci.failed_on_main</code></td>
-<td>Accepted default-branch failure keyed by repository/run/run-attempt;
-unfenced webhook cues cannot notify.</td>
+<td>Accepted default-branch failure keyed by repository/run/run-attempt; unfenced webhook cues cannot notify.</td>
 <td>Second</td>
 </tr>
 <tr>
 <td><code>coordinator.missed</code></td>
-<td>Companion liveness policy's durable missed-cadence episode; no
-heartbeat inference in this transport.</td>
+<td>Companion liveness policy's durable missed-cadence episode; no heartbeat inference in this transport.</td>
 <td>Dependency gated</td>
 </tr>
 <tr>
 <td><code>coordinator.judgment_required</code></td>
-<td>#186 active typed
-<code>needs_judgment</code>/<code>captain_addressed</code> Message ID
-after its source/channel election.</td>
+<td>#186 active typed <code>needs_judgment</code>/<code>captain_addressed</code> Message ID after its source/channel election.</td>
 <td>Third, dependency gated</td>
 </tr>
 </tbody>
 </table>
-<p>The enqueue API accepts an allowlisted type, exact source key, public
-reference projection and canonical timestamp. It is internal,
-transaction-only, returns retained event/delivery references, and does
-not mutate source handling. Transport readiness reports supported
-producers separately from enabled subscriptions. Unknown/unimplemented
-subscriptions are refused or visibly unsupported, never reported active.
-Optional blocker/claim-expiry adapters stay separate from the first
-slice and must reuse canonical occurrences and channel election before
-they can be enabled.</p>
+<p>The enqueue API accepts an allowlisted type, exact source key, public reference projection and canonical timestamp. It is internal, transaction-only, returns retained event/delivery references, and does not mutate source handling. Transport readiness reports supported producers separately from enabled subscriptions. Unknown/unimplemented subscriptions are refused or visibly unsupported, never reported active. Optional blocker/claim-expiry adapters stay separate from the first slice and must reuse canonical occurrences and channel election before they can be enabled.</p>
 <h2 id="7-validation-and-operations">7. Validation and operations</h2>
-<p>Remote API/PostgreSQL/receiver tests must prove atomic source
-rollback; same-source concurrent dedup; stable raw bytes and key across
-retry/replay; multi-target isolation; pause/disable/revision changes;
-stale-claim fencing; 429/5xx/permanent errors; uncertain response loss;
-dead-letter age/attempt limits; mounted-key rotation/revocation;
-rejected unsafe DNS/redirects; no-body telemetry; receiver
-crash-before/after-commit dedup; non-consuming ledger
-authorization/pagination; and fresh/upgrade migration behavior.
-Independent receiver verification must reconstruct the signing contract
-rather than call the sender's signing helper as its oracle.</p>
-<p>Source tests must execute canonical request/retry/answer/policy flows
-and accepted PR/CI commits; do not assert implementation strings. Full
-local builds are prohibited. All builds/tests run with
-<code>./scripts/bazel</code> and remote config, subject to the shared
-three-build limit. Use no-mistakes for publication, fresh-base
-revalidation, immediate PR task linking and exact-head CI. Keep the
-leased worktree through review; never merge or deploy. File a separate
-captain decision for target/key provisioning and deployment after a PR
-is ready, and keep all polling/native delivery owners until an approved
-cutover proves receiver acceptance and handling.</p>
+<p>Remote API/PostgreSQL/receiver tests must prove atomic source rollback; same-source concurrent dedup; stable raw bytes and key across retry/replay; multi-target isolation; pause/disable/revision changes; stale-claim fencing; 429/5xx/permanent errors; uncertain response loss; dead-letter age/attempt limits; mounted-key rotation/revocation; rejected unsafe DNS/redirects; no-body telemetry; receiver crash-before/after-commit dedup; captain-only, non-consuming ledger authorization/pagination; and fresh/upgrade migration behavior. Independent receiver verification must reconstruct the signing contract rather than call the sender's signing helper as its oracle.</p>
+<p>Source tests must execute canonical request/retry/answer/policy flows and accepted PR/CI commits; do not assert implementation strings. Full local builds are prohibited. All builds/tests run with <code>./scripts/bazel</code> and remote config, subject to the shared three-build limit. Use no-mistakes for publication, fresh-base revalidation, immediate PR task linking and exact-head CI. Keep the leased worktree through review; never merge or deploy. File a separate captain decision for target/key provisioning and deployment after a PR is ready, and keep all polling/native delivery owners until an approved cutover proves receiver acceptance and handling.</p>
 </div></details></section><section id="s2"><details><summary>Implementation tasks</summary><div class="document"><h1 id="tasks">Tasks</h1>
-<p>Proposal first; no schema ordinal, product implementation, deployment
-or provisioning is claimed by this change. Each implementation slice is
-a separate reviewable PR. Only the captain merges.</p>
-<h2 id="1-proposal-and-shared-boundary">1. Proposal and shared
-boundary</h2>
+<p>Proposal first; no schema ordinal, product implementation, deployment or provisioning is claimed by this change. Each implementation slice is a separate reviewable PR. Only the captain merges.</p>
+<h2 id="1-proposal-and-shared-boundary">1. Proposal and shared boundary</h2>
 <ul class="task-list">
-<li><label><input type="checkbox" checked="" />1.1 Verify the assigned
-task and exact leased slot; apply recovery decision 36dcbeb9 and pass
-canonical seat check without acquiring another lease.</label></li>
-<li><label><input type="checkbox" checked="" />1.2 Inspect decision,
-policy, PR/CI and #186 source contracts; draft this separate outbound
-HTTP proposal with exact wire and retry policies.</label></li>
-<li><label><input type="checkbox" />1.3 Validate OpenSpec, deliver
-Archify and portable proposal review, upload immutable board documents,
-and request captain approval of the bounded implementation plan and
-defaults.</label></li>
-<li><label><input type="checkbox" />1.4 After approval, reserve an
-unused schema ordinal with the coordinator and confirm source/triage
-interface ownership; keep unsupported producer dependencies
-explicit.</label></li>
+<li><label><input type="checkbox" checked="" />1.1 Verify the assigned task and exact leased slot; apply recovery decision 36dcbeb9 and pass canonical seat check without acquiring another lease.</label></li>
+<li><label><input type="checkbox" checked="" />1.2 Inspect decision, policy, PR/CI and #186 source contracts; draft this separate outbound HTTP proposal with exact wire and retry policies.</label></li>
+<li><label><input type="checkbox" checked="" />1.3 Validate OpenSpec, deliver Archify and portable proposal review, upload immutable board documents, and request captain approval of the bounded implementation plan and defaults (decision e54a1634, option 1).</label></li>
+<li><label><input type="checkbox" checked="" />1.3a Apply the seven approved review corrections and align the payload with the shared #276 envelope.</label></li>
+<li><label><input type="checkbox" />1.4 After approval, reserve an unused schema ordinal with the coordinator and confirm source/triage interface ownership; keep unsupported producer dependencies explicit.</label></li>
 </ul>
-<h2 id="2-first-implementation-pr-decisions-and-shared-transport">2.
-First implementation PR: decisions and shared transport</h2>
+<h2 id="2-first-implementation-pr-decisions-and-shared-transport">2. First implementation PR: decisions and shared transport</h2>
 <ul class="task-list">
-<li><label><input type="checkbox" />2.1 Add audited
-event/delivery/attempt/replay resources, uniqueness and additive
-migration; prove rollback/concurrency/fresh and upgrade behavior
-remotely.</label></li>
-<li><label><input type="checkbox" />2.2 Implement validated default-off
-target/file configuration, readiness, pause, exact revision binding and
-safe HTTPS/DNS pinning; no provisioning.</label></li>
-<li><label><input type="checkbox" />2.3 Capture decision.created,
-decision.answered and policy-backed decision.escalated in canonical
-transactions, including promotion and policy answers; prove retry dedup
-remotely.</label></li>
-<li><label><input type="checkbox" />2.4 Implement fenced Oban
-admission/result, stable-body signing, ten-send/24-hour retry policy,
-bounded recovery sweep and retained dead letters; prove
-loss/stale-job/multi-target behavior remotely.</label></li>
-<li><label><input type="checkbox" />2.5 Add authorized non-consuming
-ledger/readiness and exact-ID captain replay API/admin surfaces;
-document rotation and receiver contract with an independently tested
-example.</label></li>
-<li><label><input type="checkbox" />2.6 Run affected remote tests and
-no-mistakes; maintain fresh-base publication proof, immediate task PR
-link, current-head green CI, and updated portable documentation. Do not
-mark all #153 complete here.</label></li>
+<li><label><input type="checkbox" />2.1 Add audited event/delivery/attempt/replay resources, uniqueness and additive migration; prove rollback/concurrency/fresh and upgrade behavior remotely.</label></li>
+<li><label><input type="checkbox" />2.2 Implement validated default-off target/file configuration, trusted-root key reading that accepts Kubernetes Secret projected mounts and rejects symlink escapes, readiness, pause, exact revision binding and safe HTTPS/DNS pinning; no provisioning.</label></li>
+<li><label><input type="checkbox" />2.3 Capture decision.created, decision.answered and policy-backed decision.escalated in canonical transactions, including promotion and policy answers; prove retry dedup remotely.</label></li>
+<li><label><input type="checkbox" />2.4 Implement fenced Oban admission/result, stable-body signing, ten-admitted-send/24-hour retry policy (unknown outcomes consume budget; a confirmed 2xx wins over exhaustion), bounded recovery sweep and retained dead letters; prove loss/stale-job/multi-target behavior remotely.</label></li>
+<li><label><input type="checkbox" />2.5 Add captain-only non-consuming ledger/readiness and exact-ID captain replay API/admin surfaces behind the existing captain boundary, with all history retained (no pruning); document rotation and receiver contract with an independently tested example.</label></li>
+<li><label><input type="checkbox" />2.6 Run affected remote tests and no-mistakes; maintain fresh-base publication proof, immediate task PR link, current-head green CI, and updated portable documentation. Do not mark all #153 complete here.</label></li>
 </ul>
-<h2 id="3-remaining-producers-on-the-same-transport">3. Remaining
-producers on the same transport</h2>
+<h2 id="3-remaining-producers-on-the-same-transport">3. Remaining producers on the same transport</h2>
 <ul class="task-list">
-<li><label><input type="checkbox" />3.1 Add canonical PR
-merge/conflict-episode and default-branch CI-failure capture; prove
-stable polls/retries/stale observations do not duplicate events
-remotely.</label></li>
-<li><label><input type="checkbox" />3.2 Integrate #186 typed judgment
-Message-ID enqueue only after its generic-wake election and uncertainty
-fences are proved. Routine/unclassified coordinator DMs emit no judgment
-event. Prove reserve-versus-enqueue races remotely.</label></li>
-<li><label><input type="checkbox" />3.3 Connect coordinator.missed only
-to the approved companion liveness episode; report unsupported until the
-producer contract exists.</label></li>
-<li><label><input type="checkbox" />3.4 Assess optional
-blocker/claim-expiry adapters against exact source identity and existing
-delivery election. Do not infer scope or create a second wake
-owner.</label></li>
+<li><label><input type="checkbox" />3.1 Add canonical PR merge/conflict-episode and default-branch CI-failure capture; prove stable polls/retries/stale observations do not duplicate events remotely.</label></li>
+<li><label><input type="checkbox" />3.2 Integrate #186 typed judgment Message-ID enqueue only after its generic-wake election and uncertainty fences are proved. Routine/unclassified coordinator DMs emit no judgment event. Prove reserve-versus-enqueue races remotely.</label></li>
+<li><label><input type="checkbox" />3.3 Connect coordinator.missed only to the approved companion liveness episode; report unsupported until the producer contract exists.</label></li>
+<li><label><input type="checkbox" />3.4 Assess optional blocker/claim-expiry adapters against exact source identity and existing delivery election. Do not infer scope or create a second wake owner.</label></li>
 </ul>
 <h2 id="4-captain-held-rollout">4. Captain-held rollout</h2>
 <ul class="task-list">
-<li><label><input type="checkbox" />4.1 After reviewed PR/green CI, file
-deployment plus production URL/key-provisioning decision with exact
-commit and supported event matrix. Never deploy, provision, tag or merge
-from this seat.</label></li>
-<li><label><input type="checkbox" />4.2 Separately approved live test
-proves receiver dedup, key rotation, response loss, dead-letter replay
-and separate handling receipts; keep coordinator sweeps until an
-explicit cutover decision.</label></li>
-<li><label><input type="checkbox" />4.3 Retain lease through review/CI;
-return it with pinned Treehouse only after work is preserved and task
-cleanup is authorized. Never force-return or allocate another task
-first.</label></li>
+<li><label><input type="checkbox" />4.1 After reviewed PR/green CI, file deployment plus production URL/key-provisioning decision with exact commit and supported event matrix. Never deploy, provision, tag or merge from this seat.</label></li>
+<li><label><input type="checkbox" />4.2 Separately approved live test proves receiver dedup, key rotation, response loss, dead-letter replay and separate handling receipts; keep coordinator sweeps until an explicit cutover decision.</label></li>
+<li><label><input type="checkbox" />4.3 Retain lease through review/CI; return it with pinned Treehouse only after work is preserved and task cleanup is authorized. Never force-return or allocate another task first.</label></li>
 </ul>
 </div></details></section><section id="s3"><details><summary>Transport requirements</summary><div class="document"><h2 id="added-requirements">ADDED Requirements</h2>
-<h3 id="requirement-explicit-default-off-subscriptions">Requirement:
-Explicit default-off subscriptions</h3>
-<p>The board SHALL default capture and dispatch off, accept only bounded
-named safe HTTPS targets with mounted key references, expose
-per-producer readiness, and preserve history when disabled or paused.
-Enabling SHALL NOT backfill prior source transitions. Target revision
-changes SHALL park pending old-revision deliveries until authorized
-replay.</p>
-<h4 id="scenario-unconfigured-installation">Scenario: Unconfigured
-installation</h4>
+<h3 id="requirement-explicit-default-off-subscriptions">Requirement: Explicit default-off subscriptions</h3>
+<p>The board SHALL default capture and dispatch off, accept only bounded named safe HTTPS targets with mounted key references, expose per-producer readiness, and preserve history when disabled or paused. Enabling SHALL NOT backfill prior source transitions. Target revision changes SHALL park pending old-revision deliveries until authorized replay.</p>
+<h4 id="scenario-unconfigured-installation">Scenario: Unconfigured installation</h4>
 <ul>
-<li><strong>WHEN</strong> a captain decision is requested without
-webhook configuration</li>
-<li><strong>THEN</strong> canonical decision behavior remains available
-and no outbound request or historical replay is scheduled</li>
+<li><strong>WHEN</strong> a captain decision is requested without webhook configuration</li>
+<li><strong>THEN</strong> canonical decision behavior remains available and no outbound request or historical replay is scheduled</li>
 </ul>
 <h4 id="scenario-destination-changes">Scenario: Destination changes</h4>
 <ul>
-<li><strong>WHEN</strong> an operator changes a target URL or signing
-key ID while deliveries are pending</li>
-<li><strong>THEN</strong> old pending deliveries park visibly and do not
-silently send to the new revision</li>
+<li><strong>WHEN</strong> an operator changes a target URL or signing key ID while deliveries are pending</li>
+<li><strong>THEN</strong> old pending deliveries park visibly and do not silently send to the new revision</li>
 </ul>
-<h3 id="requirement-atomic-immutable-capture">Requirement: Atomic
-immutable capture</h3>
-<p>The system SHALL capture one immutable event per canonical
-event-type/source-key and one delivery per event/target in the source
-transaction, preserving exact body bytes and a stable logical
-idempotency key across retries and replay. Capture failures for admitted
-subscriptions SHALL roll back the source mutation. Network work SHALL
-occur after commit outside source locks.</p>
-<h4 id="scenario-canonical-operation-retries">Scenario: Canonical
-operation retries</h4>
+<h3 id="requirement-atomic-immutable-capture">Requirement: Atomic immutable capture</h3>
+<p>The system SHALL capture one immutable event per canonical event-type/source-key and one delivery per event/target in the source transaction, preserving exact body bytes and a stable logical idempotency key across retries and replay. Capture failures for admitted subscriptions SHALL roll back the source mutation. Network work SHALL occur after commit outside source locks.</p>
+<h4 id="scenario-canonical-operation-retries">Scenario: Canonical operation retries</h4>
 <ul>
-<li><strong>WHEN</strong> two callers retry the same canonical decision
-request</li>
-<li><strong>THEN</strong> one request, one logical decision.created
-event and at most one delivery per subscribed target are retained</li>
+<li><strong>WHEN</strong> two callers retry the same canonical decision request</li>
+<li><strong>THEN</strong> one request, one logical decision.created event and at most one delivery per subscribed target are retained</li>
 </ul>
 <h4 id="scenario-rolled-back-source">Scenario: Rolled-back source</h4>
 <ul>
-<li><strong>WHEN</strong> a subscribed source transaction fails before
-commit</li>
-<li><strong>THEN</strong> neither a delivery nor an external POST
-survives that transaction</li>
+<li><strong>WHEN</strong> a subscribed source transaction fails before commit</li>
+<li><strong>THEN</strong> neither a delivery nor an external POST survives that transaction</li>
 </ul>
-<h3 id="requirement-public-reference-payloads">Requirement: Public
-reference payloads</h3>
-<p>Payloads SHALL contain only version/type/time, public IDs, validated
-URLs and server-generated summaries, bounded to 16 KiB. They SHALL
-exclude arbitrary questions, findings, answers, message bodies,
-credentials and secret material. Delivery telemetry SHALL exclude
-payload echoes, signature values, target credentials, response bodies
-and unsanitized exceptions.</p>
-<h4 id="scenario-question-contains-sensitive-text">Scenario: Question
-contains sensitive text</h4>
+<h3 id="requirement-public-reference-payloads">Requirement: Public reference payloads</h3>
+<p>Payloads SHALL use the shared #276 envelope (<code>schema_version</code>, <code>id</code>, <code>type</code>, <code>occurred_at</code>, <code>source{kind,id,version}</code>) with canonical public references in <code>refs</code> and links in <code>links</code>, kept separate from routing, attempt and receipt data, and SHALL contain only those fields and server-generated summaries, bounded to 16 KiB. They SHALL exclude arbitrary questions, findings, answers, message bodies, credentials and secret material. Delivery telemetry SHALL exclude payload echoes, signature values, target credentials, response bodies and unsanitized exceptions.</p>
+<h4 id="scenario-question-contains-sensitive-text">Scenario: Question contains sensitive text</h4>
 <ul>
-<li><strong>WHEN</strong> a request question includes a token or private
-narrative</li>
-<li><strong>THEN</strong> the webhook contains only the public request
-references and fixed kind summary, never any question substring</li>
+<li><strong>WHEN</strong> a request question includes a token or private narrative</li>
+<li><strong>THEN</strong> the webhook contains only the public request references and fixed kind summary, never any question substring</li>
 </ul>
-<h3 id="requirement-authenticated-safe-https-transport">Requirement:
-Authenticated safe HTTPS transport</h3>
-<p>The sender SHALL use verified HTTPS without redirects, unsafe-address
-access or DNS re-resolution bypass, and SHALL sign exact bytes with
-HMAC-SHA256 over timestamp, public key ID, event ID and body. The header
-SHALL use t/v1 syntax. Keys SHALL be mounted files, never inline
-config/logs/fixtures. Receivers SHALL enforce freshness, key revocation
-and constant-time MAC validation before effects.</p>
-<h4 id="scenario-altered-or-stale-delivery">Scenario: Altered or stale
-delivery</h4>
+<h3 id="requirement-authenticated-safe-https-transport">Requirement: Authenticated safe HTTPS transport</h3>
+<p>The sender SHALL use verified HTTPS without redirects, unsafe-address access or DNS re-resolution bypass, and SHALL sign exact bytes with HMAC-SHA256 over timestamp, public key ID, event ID and body. The header SHALL use t/v1 syntax. Keys SHALL be mounted files under one configured trusted key root, never inline config/logs/fixtures. The reader SHALL accept the Kubernetes Secret volume layout, including its projected symlink chain, only when every hop and the final regular-file target resolve inside the trusted root, and SHALL reject escapes, dangling links, non-regular targets and group/world-writable files. Receivers SHALL enforce freshness, key revocation and constant-time MAC validation before effects.</p>
+<h4 id="scenario-projected-kubernetes-key-mount">Scenario: Projected Kubernetes key mount</h4>
 <ul>
-<li><strong>WHEN</strong> a receiver sees changed body/key/event headers
-or a timestamp outside its 300-second tolerance</li>
-<li><strong>THEN</strong> it rejects the request without creating
-work</li>
+<li><strong>WHEN</strong> the configured key path is a Kubernetes Secret volume entry whose symlinks resolve to a regular file inside the trusted root</li>
+<li><strong>THEN</strong> the key is usable for signing</li>
 </ul>
-<h4 id="scenario-dns-or-redirect-targets-private-address">Scenario: DNS
-or redirect targets private address</h4>
+<h4 id="scenario-symlink-escapes-the-trusted-root">Scenario: Symlink escapes the trusted root</h4>
 <ul>
-<li><strong>WHEN</strong> a configured host resolves to an unsafe
-address, rebinds, or redirects</li>
-<li><strong>THEN</strong> dispatch fails closed without sending signed
-data to that destination</li>
+<li><strong>WHEN</strong> any hop of the configured key path resolves outside the trusted root</li>
+<li><strong>THEN</strong> signing is unavailable, the delivery parks without consuming a send, and no path or target is logged</li>
 </ul>
-<h3
-id="requirement-bounded-at-least-once-delivery-and-replay">Requirement:
-Bounded at-least-once delivery and replay</h3>
-<p>The ledger SHALL own generation-fenced claims, attempt history,
-ten-send/24-hour replay windows, bounded exponential backoff and
-Retry-After, permanent-error dead letters and exact-ID captain replay.
-Ambiguous timeout/crash outcomes SHALL retry the same event identity.
-Replay SHALL preserve immutable event bytes and prior attempts;
-delivered rows SHALL NOT reset through ordinary replay. Reads SHALL be
-authorized, paginated and non-consuming.</p>
-<h4 id="scenario-receiver-committed-but-response-was-lost">Scenario:
-Receiver committed but response was lost</h4>
+<h4 id="scenario-altered-or-stale-delivery">Scenario: Altered or stale delivery</h4>
 <ul>
-<li><strong>WHEN</strong> the sender retries after the receiver
-committed a delivery and its work item</li>
-<li><strong>THEN</strong> the receiver acknowledges the identical event
-without creating another logical work item</li>
+<li><strong>WHEN</strong> a receiver sees changed body/key/event headers or a timestamp outside its 300-second tolerance</li>
+<li><strong>THEN</strong> it rejects the request without creating work</li>
 </ul>
-<h4 id="scenario-retry-budget-exhausted">Scenario: Retry budget
-exhausted</h4>
+<h4 id="scenario-dns-or-redirect-targets-private-address">Scenario: DNS or redirect targets private address</h4>
 <ul>
-<li><strong>WHEN</strong> a delivery reaches ten actual sends or its
-24-hour deadline</li>
-<li><strong>THEN</strong> it becomes visible as a retained dead letter
-and sends no more without explicit authorized replay</li>
+<li><strong>WHEN</strong> a configured host resolves to an unsafe address, rebinds, or redirects</li>
+<li><strong>THEN</strong> dispatch fails closed without sending signed data to that destination</li>
 </ul>
-<h4 id="scenario-worker-loses-its-lease">Scenario: Worker loses its
-lease</h4>
+<h3 id="requirement-bounded-at-least-once-delivery-and-replay">Requirement: Bounded at-least-once delivery and replay</h3>
+<p>The ledger SHALL own generation-fenced claims, attempt history, ten-admitted-send/24-hour replay windows, bounded exponential backoff and Retry-After, permanent-error dead letters and exact-ID captain replay. Every durably admitted send, including one whose outcome is unknown after a timeout or crash, SHALL consume one attempt of the budget. A confirmed 2xx from any attempt SHALL record the delivery as delivered even when it was the final attempt or exhaustion already occurred. Ambiguous timeout/crash outcomes SHALL retry the same event identity while budget remains. Replay SHALL preserve immutable event bytes and prior attempts; delivered rows SHALL NOT reset through ordinary replay. Ledger, attempt and readiness reads SHALL be captain-only in v1, paginated and non-consuming; seat, worker and helper tokens SHALL have no board-wide ledger access. All ledger history SHALL be retained with no pruning until a separately approved retention policy exists.</p>
+<h4 id="scenario-receiver-committed-but-response-was-lost">Scenario: Receiver committed but response was lost</h4>
 <ul>
-<li><strong>WHEN</strong> an older claimed attempt returns after a newer
-claim exists</li>
-<li><strong>THEN</strong> its result cannot overwrite the current
-delivery state</li>
+<li><strong>WHEN</strong> the sender retries after the receiver committed a delivery and its work item</li>
+<li><strong>THEN</strong> the receiver acknowledges the identical event without creating another logical work item</li>
 </ul>
-<h3 id="requirement-rotation-preserves-event-identity">Requirement:
-Rotation preserves event identity</h3>
-<p>Key rotation SHALL use distinct public key IDs and explicit receiver
-verification overlap/revocation, with no unsigned downgrade. Old target
-revisions SHALL require authorized replay binding. Test keys SHALL be
-generated ephemerally during execution.</p>
-<h4 id="scenario-retry-after-rotation">Scenario: Retry after
-rotation</h4>
+<h4 id="scenario-retry-budget-exhausted">Scenario: Retry budget exhausted</h4>
 <ul>
-<li><strong>WHEN</strong> an operator authorizes an undelivered event
-for the new target/key revision</li>
-<li><strong>THEN</strong> it has a fresh signature and timestamp but the
-same event ID, body hash and receiver dedup key</li>
+<li><strong>WHEN</strong> a delivery's tenth admitted send ends non-2xx, failed or unknown, or its 24-hour deadline passes</li>
+<li><strong>THEN</strong> it becomes visible as a retained dead letter and sends no more without explicit authorized replay</li>
+</ul>
+<h4 id="scenario-final-attempt-succeeds">Scenario: Final attempt succeeds</h4>
+<ul>
+<li><strong>WHEN</strong> the tenth admitted send receives a 2xx, including one confirmed after its lease expired</li>
+<li><strong>THEN</strong> the delivery is recorded as delivered, not dead-lettered</li>
+</ul>
+<h4 id="scenario-crash-after-admission">Scenario: Crash after admission</h4>
+<ul>
+<li><strong>WHEN</strong> a worker crashes after its attempt was durably admitted, whether or not bytes were sent</li>
+<li><strong>THEN</strong> that attempt is retained as outcome unknown and counts toward the ten-send budget, so no eleventh send occurs</li>
+</ul>
+<h4 id="scenario-non-captain-reads-the-ledger">Scenario: Non-captain reads the ledger</h4>
+<ul>
+<li><strong>WHEN</strong> a seat, worker or helper token requests board-wide ledger or readiness data</li>
+<li><strong>THEN</strong> the request is refused and no delivery rows are returned</li>
+</ul>
+<h4 id="scenario-worker-loses-its-lease">Scenario: Worker loses its lease</h4>
+<ul>
+<li><strong>WHEN</strong> an older claimed attempt returns after a newer claim exists</li>
+<li><strong>THEN</strong> its result cannot overwrite the current delivery state</li>
+</ul>
+<h3 id="requirement-rotation-preserves-event-identity">Requirement: Rotation preserves event identity</h3>
+<p>Key rotation SHALL use distinct public key IDs and explicit receiver verification overlap/revocation, with no unsigned downgrade. Old target revisions SHALL require authorized replay binding. Test keys SHALL be generated ephemerally during execution.</p>
+<h4 id="scenario-retry-after-rotation">Scenario: Retry after rotation</h4>
+<ul>
+<li><strong>WHEN</strong> an operator authorizes an undelivered event for the new target/key revision</li>
+<li><strong>THEN</strong> it has a fresh signature and timestamp but the same event ID, body hash and receiver dedup key</li>
 </ul>
 </div></details></section><section id="s4"><details><summary>Producer requirements</summary><div class="document"><h2 id="added-requirements">ADDED Requirements</h2>
-<h3 id="requirement-canonical-decision-producers-first">Requirement:
-Canonical decision producers first</h3>
-<p>The first implementation SHALL emit decision.created on new
-request/promotion, decision.answered on first canonical answer including
-policy answers, and decision.escalated only for an immutable escalated
-policy evaluation. Exact operation retries SHALL reuse existing
-occurrences. Acknowledgement SHALL NOT emit another answer or imply
-coordinator handling.</p>
-<h4 id="scenario-policy-answers-a-request">Scenario: Policy answers a
-request</h4>
+<h3 id="requirement-canonical-decision-producers-first">Requirement: Canonical decision producers first</h3>
+<p>The first implementation SHALL emit decision.created on new request/promotion, decision.answered on first canonical answer including policy answers, and decision.escalated only for an immutable escalated policy evaluation. Exact operation retries SHALL reuse existing occurrences. Acknowledgement SHALL NOT emit another answer or imply coordinator handling.</p>
+<h4 id="scenario-policy-answers-a-request">Scenario: Policy answers a request</h4>
 <ul>
-<li><strong>WHEN</strong> an approved policy applies a canonical
-answer</li>
-<li><strong>THEN</strong> exactly one logical decision.answered event is
-captured using the same contract as a captain answer</li>
+<li><strong>WHEN</strong> an approved policy applies a canonical answer</li>
+<li><strong>THEN</strong> exactly one logical decision.answered event is captured using the same contract as a captain answer</li>
 </ul>
-<h4 id="scenario-unmatched-policy-evaluation">Scenario: Unmatched policy
-evaluation</h4>
+<h4 id="scenario-unmatched-policy-evaluation">Scenario: Unmatched policy evaluation</h4>
 <ul>
-<li><strong>WHEN</strong> a canonical policy evaluation records
-escalation</li>
-<li><strong>THEN</strong> its immutable ledger identity keys
-decision.escalated without exposing findings or question prose</li>
+<li><strong>WHEN</strong> a canonical policy evaluation records escalation</li>
+<li><strong>THEN</strong> its immutable ledger identity keys decision.escalated without exposing findings or question prose</li>
 </ul>
-<h3 id="requirement-source-fenced-remaining-producers">Requirement:
-Source-fenced remaining producers</h3>
-<p>Remaining v1 adapters SHALL use accepted PR merged/conflict episodes
-and default-branch CI run attempts. coordinator.missed SHALL require a
-durable companion liveness episode. The system SHALL expose missing
-producers as unsupported and SHALL NOT manufacture events from raw
-webhook cues, repeated polling, heartbeat guesses or note text.</p>
-<h4 id="scenario-stale-pr-observation">Scenario: Stale PR
-observation</h4>
+<h3 id="requirement-source-fenced-remaining-producers">Requirement: Source-fenced remaining producers</h3>
+<p>Remaining v1 adapters SHALL use accepted PR merged/conflict episodes and default-branch CI run attempts. coordinator.missed SHALL require a durable companion liveness episode. The system SHALL expose missing producers as unsupported and SHALL NOT manufacture events from raw webhook cues, repeated polling, heartbeat guesses or note text.</p>
+<h4 id="scenario-stale-pr-observation">Scenario: Stale PR observation</h4>
 <ul>
-<li><strong>WHEN</strong> a rejected stale observation claims a merge or
-conflict</li>
+<li><strong>WHEN</strong> a rejected stale observation claims a merge or conflict</li>
 <li><strong>THEN</strong> it emits no outbound event</li>
 </ul>
-<h4 id="scenario-liveness-producer-absent">Scenario: Liveness producer
-absent</h4>
+<h4 id="scenario-liveness-producer-absent">Scenario: Liveness producer absent</h4>
 <ul>
-<li><strong>WHEN</strong> coordinator.missed has no supported canonical
-episode source</li>
-<li><strong>THEN</strong> readiness reports unsupported and no active
-delivery guarantee is claimed</li>
+<li><strong>WHEN</strong> coordinator.missed has no supported canonical episode source</li>
+<li><strong>THEN</strong> readiness reports unsupported and no active delivery guarantee is claimed</li>
 </ul>
-<h3 id="requirement-single-coordinator-escalation-channel">Requirement:
-Single coordinator escalation channel</h3>
-<p>The #186 adapter SHALL emit coordinator.judgment_required only for an
-explicitly classified active needs_judgment or captain_addressed Message
-ID after canonical source/channel election. Routine or unclassified DMs
-SHALL emit zero judgment events. Existing accepted/uncertain generic
-wakes SHALL block migration until their owner proves non-submission;
-transport receipt SHALL NOT acknowledge the source.</p>
-<h4 id="scenario-routine-coordinator-dm">Scenario: Routine coordinator
-DM</h4>
+<h3 id="requirement-single-coordinator-escalation-channel">Requirement: Single coordinator escalation channel</h3>
+<p>The #186 adapter SHALL emit coordinator.judgment_required only for an explicitly classified active needs_judgment or captain_addressed Message ID after canonical source/channel election. Routine or unclassified DMs SHALL emit zero judgment events. Existing accepted/uncertain generic wakes SHALL block migration until their owner proves non-submission; transport receipt SHALL NOT acknowledge the source.</p>
+<h4 id="scenario-routine-coordinator-dm">Scenario: Routine coordinator DM</h4>
 <ul>
-<li><strong>WHEN</strong> a coordinator receives a routine status or
-next-work message</li>
-<li><strong>THEN</strong> no coordinator judgment webhook is
-created</li>
+<li><strong>WHEN</strong> a coordinator receives a routine status or next-work message</li>
+<li><strong>THEN</strong> no coordinator judgment webhook is created</li>
 </ul>
-<h4 id="scenario-existing-uncertain-native-delivery">Scenario: Existing
-uncertain native delivery</h4>
+<h4 id="scenario-existing-uncertain-native-delivery">Scenario: Existing uncertain native delivery</h4>
 <ul>
-<li><strong>WHEN</strong> a judgment source already has an uncertain
-generic wake attempt</li>
-<li><strong>THEN</strong> outbound admission remains blocked pending
-owner reconciliation rather than creating a second delivery channel</li>
+<li><strong>WHEN</strong> a judgment source already has an uncertain generic wake attempt</li>
+<li><strong>THEN</strong> outbound admission remains blocked pending owner reconciliation rather than creating a second delivery channel</li>
 </ul>
-<h3
-id="requirement-separate-implementation-and-activation-authority">Requirement:
-Separate implementation and activation authority</h3>
-<p>Implementation SHALL proceed through bounded reviewed slices with
-remote tests. Deployment, production endpoint/key provisioning and
-retiring polling/native owners SHALL require separate captain authority.
-Every delivery note SHALL distinguish supported events, transport
-acceptance, coordinator handling, remote test evidence and live-untested
-behavior.</p>
+<h3 id="requirement-separate-implementation-and-activation-authority">Requirement: Separate implementation and activation authority</h3>
+<p>Implementation SHALL proceed through bounded reviewed slices with remote tests. Deployment, production endpoint/key provisioning and retiring polling/native owners SHALL require separate captain authority. Every delivery note SHALL distinguish supported events, transport acceptance, coordinator handling, remote test evidence and live-untested behavior.</p>
 <h4 id="scenario-first-pr-is-green">Scenario: First PR is green</h4>
 <ul>
-<li><strong>WHEN</strong> the decision-only transport PR passes remote
-validation and current-head CI</li>
-<li><strong>THEN</strong> deployment/provisioning is requested
-separately and remaining producer work is still reported unfinished</li>
+<li><strong>WHEN</strong> the decision-only transport PR passes remote validation and current-head CI</li>
+<li><strong>THEN</strong> deployment/provisioning is requested separately and remaining producer work is still reported unfinished</li>
 </ul>
-</div></details></section><footer class="note">Design source: Agentboard theme tokens and system typography from web/assets/app.css. Full OpenSpec proposal, design, tasks and both requirement deltas are embedded. The associated Archify source and standalone viewer are retained beside this file. No external assets or network dependencies.</footer></main></body></html>
+</div></details></section><section id="s5"><details><summary>Verification</summary><div class="document"><h1 id="proposal-verification">Proposal verification</h1>
+<p>Baseline: <code>3e10085f94bb31d388630d2efd2ce0169040ba3f</code> (<code>origin/main</code> fetched before branch creation). This change is design/documentation only. No source code, migration, production configuration, deployment or secret provisioning is included. No runtime transport or receiver behavior has been implemented or tested.</p>
+<ul>
+<li><code>openspec validate add-outbound-signed-webhooks --strict</code>: passed.</li>
+<li>Archify architecture validation/delivery: all nine deterministic artifact checks passed; showcase composition has zero errors and warnings.</li>
+<li>Delivered source SHA-256: <code>e9dbf655987b6201c6986addbcebbab9667ef7601f6fc2697cb65d8d01a0c8a6</code>.</li>
+<li>Delivered Archify HTML SHA-256: <code>86e3be0be8dd1ba8a86727576b2dcf466db9b9c8804adb27e6f7d390e4891ebd</code>.</li>
+<li>Archify automated browser evidence: passed containment at 1440×900, 1600×1000, 1920×1080 and 2048×1320; light/dark captures and supported viewer interactions are recorded in <code>docs/architecture/outbound-webhooks.visual-check.json</code>. Automated evidence is separate from perceptual review.</li>
+<li>Perceptual review: inspected large light architecture and wide/narrow dark proposal captures; main flow, typography, labels and cards are legible. Final architecture differs from the first inspected frame only in the clarified mounted-key sublabel; final browser captures retain the final artifact hash.</li>
+<li>Portable OpenSpec: Lavish export reported zero unresolved local assets and notices; embeds proposal, design, tasks, both requirement deltas and the associated SVG. Uses the product theme from <code>web/assets/app.css</code>. No interactive review session was opened: canonical approval goes through the board.</li>
+<li>Portable proposal browser containment: all five sections expanded, <code>scrollWidth == innerWidth</code> at actual widths 500 and 1440. Chrome's requested 390px window resolved to 500px, so 390px containment is not claimed. Long-document vertical scrolling is intentional.</li>
+<li>Existing source and peer boundary evidence: decision and policy transactions, accepted PR/CI observation seams, #186 sections 5–7, and native Codex proof Context 473. External HTTP receipt is separate from native delivery/handling receipts.</li>
+</ul>
+<h2 id="review-corrections-decision-e54a1634-option-1">Review corrections (decision e54a1634, option 1)</h2>
+<p>The native proposal review parked seven findings; the captain authorized all seven with the proposed defaults. Applied: (1) trusted-root key reader that accepts Kubernetes Secret projected mounts and rejects symlink escapes; (2) every admitted send, including unknown/crash outcomes, consumes the ten-send budget and a confirmed 2xx wins over exhaustion; (3) captain-only board-wide ledger/readiness and replay in v1; (4) all history retained with no pruning until a separate retention policy; (5) coordinator executor recovery removed from transport scope; (6) this verification section embedded in the portable review; (7) payload placeholders escaped in the portable review. The payload also now projects the shared #276 envelope (<code>schema_version</code>, <code>id</code>, <code>type</code>, <code>occurred_at</code>, <code>source{kind,id,version}</code>, separate <code>refs</code>/<code>links</code>). The corrections were taken over from the retired Codex seat and applied by the Claude seat on its own branch from <code>5c7f2310</code>.</p>
+<p>Remote product tests are not applicable to a proposal-only diff and have not been run. The implementation task list requires remote executable API/PostgreSQL/HTTPS receiver proof before readiness. Native publication/current-head CI evidence, document viewer URLs and captain approval are tracked on the board/PR; their absence is not a pass.</p>
+<p>Isolation STOP remains mandatory before every future edit/ship: <code>pwd -P</code> and <code>git rev-parse --show-toplevel</code> must equal <code>AGENTBOARD_SEAT_WORKTREE</code>, and <code>agentboard seat check agentboard-outbound-signed-webhooks</code> must pass. Primary/source/foreign/missing/mismatched cwd means STOP. Retain the owning seat's task-bound lease through review and green CI; no merge or deployment authority is granted.</p>
+</div></details></section><footer class="note">Design source: Agentboard theme tokens and system typography from web/assets/app.css. Full OpenSpec proposal, design, tasks, both requirement deltas and verification are embedded. The associated Archify source and standalone viewer are retained beside this file. No external assets or network dependencies.</footer></main></body></html>
