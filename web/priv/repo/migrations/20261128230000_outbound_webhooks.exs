@@ -1,7 +1,7 @@
 defmodule Agentboard.Repo.Migrations.OutboundWebhooks do
   use Ecto.Migration
 
-  # Schema 49 (provisional until the coordinator reserves the ordinal):
+  # Schema 49 (next unused ordinal on main at 3e10085, per coordinator):
   # signed outbound webhook events, per-target deliveries, attempts and replays.
   # Additive only; retained without pruning until a separate retention policy.
   def up do
