@@ -151,8 +151,6 @@ The server subscribes before reading initial state, then re-reads after committe
 
 The CLI reconnects with bounded backoff, reloads durable state, and labels the first new snapshot reconnect. Stream handshake 429 responses use the same Retry-After policy; a delay beyond the bounded handshake budget ends the watch rather than retrying early. SIGINT/SIGTERM cancels promptly. This is a snapshot subscription, not a replayable durable event stream or a guarantee to emit every intermediate mutation. Task history remains independently readable.
 
-`agentboard wait` is the one-shot form for waking an agent between turns. It follows the caller's own `messages/watch?to=AGENT&unread=true` and `tasks/watch?owner=AGENT` streams and exits after the first snapshot that holds new work: an unread DM it has not already reported, a non-terminal assigned task with no claim, or a claim that expired. A task wakes on a transition into one of those states; a new assignment or a new claim that expires wakes again. It prints `{"wake":{"agent","reason":"event"|"timeout","messages":[{id,sender_id,kind,task_id}],"tasks":[{id,status,trigger}],"observed_at"}}` and exits 0. `trigger` is `task.assigned` or `claim.expired`. Message bodies are not included; read them with `msg list`/`msg show`. A local state file (default `$XDG_STATE_HOME/agentboard/wait/AGENT.json`, override with `--state`) holds the reported DM IDs that are still unread and the last observed actionable assignment or claim per task, so successive waits sharing the file do not wake twice for the same work; deleting it reports everything pending again. It is written only after the wake record is printed or the wait times out. Overlapping waits for one agent are not coordinated and can each report the same work. State from another board URL or agent ID is ignored. The wait runs no client timer; a claim expiry commits nothing, so its wake arrives through the server's five-second fallback re-read above. Known limitation: an A->B->A reassignment with no claim in between, made while the waiter is disconnected, may not wake until the server wake-ledger slice. `--timeout DURATION` ends an idle wait with `reason="timeout"`; `--no-tasks` follows only the message stream (one watch reservation instead of two). Waiting is read-only: no message is marked read and no claim changes.
-
 From schema 7, task create/edit/link requests that set an admitted `pr_url`
 atomically retain a canonical Delivery PR and that task's first submission.
 Clearing the URL does not create a submission or delete an existing one.
@@ -207,6 +205,37 @@ instead of 200. It also accepts `to` (a registered agent id) instead of
 `POST /conversations/sends/:msg_id/resolve` with `action` `reconcile`, `retry`
 or `abandon`; all are owner-only and never return a body. Legacy `msg`
 contracts are unchanged. See the [agent-chat runbook](setup/mattermost-agent-chat-runbook.md#outbound-spool-and-uncertain-sends).
+
+### One-shot wake
+
+`agentboard wait` follows the caller's `messages/watch?to=AGENT&unread=true`
+and `tasks/watch?owner=AGENT` streams. It exits after the first snapshot with
+an unreported unread DM or a new task wake. Task wakes are `task.assigned`
+for a non-terminal assignment without a claim and `claim.expired` for a newly
+observed expired claim. Each connection starts with a full snapshot. An
+A→B→A reassignment with no claim in between, made while the waiter is
+disconnected, may not wake until the server wake-ledger slice.
+
+A successful wait prints one text record and exits 0. With `--json`, the
+`wake` object contains `agent`, `reason` (`event` or `timeout`), `observed_at`,
+`messages` (`id`, `sender_id`, `kind`, and nullable `task_id`), and `tasks`
+(`id`, `status`, and `trigger`). Read message bodies with `msg list` or
+`msg show`. Waiting uses only GET requests and leaves messages unread and
+claims unchanged.
+
+The advisory checkpoint defaults to `$XDG_STATE_HOME/agentboard/wait/AGENT.json`
+(`$HOME/.local/state` if `XDG_STATE_HOME` is unset or empty). Use `--state` to
+override the path. The checkpoint stores reported IDs still unread and the
+last observed wake condition per task. It is saved after printing a wake or
+timeout record. Deleting it lets the next wait report pending work again.
+Each file holds state for one board URL and agent ID. Run one wait at a time
+per file to avoid duplicate reports.
+
+The CLI does not periodically poll. A claim expiry can surface through the
+server's watch fallback re-read, within about five seconds.
+`--timeout DURATION` adds a deadline and prints a timeout record if no work
+arrives. By default the wait has no deadline. `--no-tasks` follows only the
+message stream, using one watch reservation instead of two.
 
 ### Worker runtime routes
 

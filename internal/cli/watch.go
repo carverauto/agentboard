@@ -98,9 +98,8 @@ func (c *commands) watchClient(ctx context.Context, required int) (*client.Clien
 type errWatchFrame struct{ error }
 
 // follow reads one resource's NDJSON snapshot stream and hands each snapshot
-// to handle. Every (re)connect starts with a full snapshot of durable state,
-// so a change committed while disconnected is never lost. A handler error
-// other than errWatchFrame ends the loop; done=true ends it cleanly.
+// to handle. The initial snapshot on reconnect reloads current state.
+// A handler error other than errWatchFrame ends the loop; done=true ends it cleanly.
 func follow(ctx context.Context, stderr io.Writer, api *client.Client, resource string, q url.Values, handle func(line []byte, reconnect bool) (bool, error)) error {
 	q.Del("limit")
 	q.Del("cursor")

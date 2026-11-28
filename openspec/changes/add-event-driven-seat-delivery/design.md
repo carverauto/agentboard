@@ -28,33 +28,14 @@ marks work handled.
 
 ### Client wake on existing streams (task 1.0)
 
-`agentboard wait` follows the caller's own `messages/watch` (`to=self`,
-`unread=true`) and `tasks/watch` (`owner=self`) streams and exits after the first
-snapshot that holds new work:
+The existing watch snapshots support the [one-shot CLI wake contract](../../../docs/api.md#one-shot-wake)
+without a server rollout. Decision answers commit a DM to the requester in the
+answer transaction. `held_by_decision` stays true while a decision is answered
+but unapplied, so the flag itself does not trigger a wake.
 
-- an unread DM that was not already reported;
-- a non-terminal task assigned to the caller that has no claim (`task.assigned`);
-- a task whose claim is newly expired (`claim.expired`).
-
-Decision answers already commit a DM to the requester in the answer
-transaction, so they wake through the message rule. `held_by_decision` stays
-true while a decision is answered but unapplied, so it is not a trigger.
-
-A local state file records the reported DM IDs that are still unread and the
-last observed actionable assignment or claim per task. Tracking IDs rather than
-a high-water mark keeps a decision answer that commits after a higher-ID peer
-DM visible. A task wakes only on a transition into an actionable state, so a
-seat's own renewals and updates never wake it; each snapshot is compared with
-the previous one, and a new assignment or a new claim that expires wakes again. The file is advisory: the
-board stays the authority, unread DMs stay unread until `msg read`, and deleting
-the file reports all pending work again. The first snapshot of every
-(re)connect is a full read of durable state, so work committed between waits or
-during a disconnect is reported immediately. The command issues only GET
-requests.
-
-Each wait holds two watch reservations (the server allows 5 per agent and 20
-per client IP by default); `--no-tasks` drops to one. A Mac running more than
-ten seats behind one IP needs `API_WATCH_LIMIT_IP` raised or `--no-tasks`.
+Tracking reported unread IDs individually keeps a decision answer that commits
+after a higher-ID peer DM visible. The task checkpoint records the last
+observed wake condition so unchanged snapshots do not repeat it.
 
 Claude Code resumes a session when a `run_in_background` command exits, which
 turns `wait` into a true idle wake for interactive Claude seats. Harnesses
@@ -115,9 +96,6 @@ conversation, worktree and claim intact.
   as an availability notification and the ledger as the authority.
 - Generation fencing rules out adopting retained evidence as a new attempt.
   Preserve the journal and expose uncertain delivery for reconciliation.
-- `wait` state is per host, board URL and agent ID. Overlapping waits for one
-  agent ID are not coordinated: each can report the same DM. Run one wait per
-  agent.
 - `wait` runs no client timer, but a claim expiry commits nothing, so its wake
   arrives through the server's existing five-second watch fallback re-read.
 - An A->B->A reassignment with no claim in between, made while the waiter is

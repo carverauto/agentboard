@@ -4,10 +4,11 @@
 The CLI SHALL provide a one-shot wait that follows the caller's own message and
 task watch streams and exits once with a wake record when the caller has an
 unread direct message it has not already reported, an unclaimed non-terminal
-assigned task, or a newly expired claim. It SHALL report work that is already
-pending when it starts or reconnects, SHALL NOT report the same work again in a
-later wait that shares its state, and SHALL NOT acknowledge a message or change
-a claim.
+assigned task, or a newly expired claim. It SHALL check the initial and
+reconnect snapshots for wake conditions and use its checkpoint to suppress
+previously reported work for the same board and agent. It SHALL NOT acknowledge
+a message or change a claim. See the [CLI contract](../../../../../docs/api.md#one-shot-wake)
+for the limits of snapshot reconciliation.
 
 #### Scenario: A DM reaches an idle Claude seat without a timer
 - **WHEN** a peer DM commits while the recipient's wait is running in the background
@@ -15,8 +16,8 @@ a claim.
 - **AND** the message remains unread until the recipient runs `msg read`
 
 #### Scenario: Work committed while disconnected
-- **WHEN** a DM or assignment commits while the wait's stream is down
-- **THEN** the reconnect snapshot reports it
+- **WHEN** work arrives while the stream is down and the reconnect snapshot contains an unreported unread DM or an unclaimed assignment absent from the checkpoint
+- **THEN** the wait reports that work
 
 #### Scenario: A seat's own claim activity
 - **WHEN** the seat claims, renews or updates its own task
