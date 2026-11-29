@@ -76,3 +76,6 @@ public authentication and must stay on the trusted network.
 - A linked task with no repo gets the board message but no host wake intent.
 - A stale redelivered `labeled` event can restore a removed seat label.
 - A handoff racing a wake can notify the former assignee.
+- A poll-created repair card assigned to the original submitter can take the PR-link route.
+- After a task handoff the new owner should relink the PR; the old `seat:` label must be removed by hand.
+- `action_required` conclusions are left to the poll.

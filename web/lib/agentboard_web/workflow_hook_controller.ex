@@ -9,7 +9,7 @@ defmodule AgentboardWeb.WorkflowHookController do
   alias Agentboard.Delivery.{CiWake, WorkflowMonitor}
 
   @events ~w(workflow_run check_suite check_run pull_request ping)
-  @label_actions ~w(opened reopened labeled unlabeled synchronize edited)
+  @label_actions ~w(opened reopened labeled unlabeled synchronize)
 
   def create(conn, _) do
     secret = secret()

@@ -13,7 +13,6 @@ defmodule Agentboard.Delivery.CiWake do
   `agentboard wait` and host delivery already consume.
   """
   alias Agentboard.Board.Operations, as: Ops
-  alias Agentboard.Board.Resources.Agent
   alias Agentboard.{Input, Repo}
 
   @actor %{"agent" => "ci-accountability", "model" => "system", "harness" => "ash"}
@@ -225,10 +224,7 @@ defmodule Agentboard.Delivery.CiWake do
         _ -> nil
       end
 
-    recipient =
-      Enum.find([labelled, task && elem(task, 1)], fn seat ->
-        is_binary(seat) && Ash.get!(Agent, seat, not_found_error?: false)
-      end)
+    recipient = Enum.find([labelled, task && elem(task, 1)], &Ops.agent_exists?/1)
 
     if recipient do
       task_id = if task && elem(task, 1) == recipient, do: elem(task, 0)
