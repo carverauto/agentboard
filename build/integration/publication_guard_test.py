@@ -175,6 +175,19 @@ else:
     save()
     result = push(base)
     assert result.returncode != 0 and 'decision' in result.stderr and absent(), result.stderr
+    # GH271: push admits this seat's answered gate before acknowledgement, never an open one.
+    data['decisions'] = [dict(id='push-gate', status='answered', kind='ask_user_gate',
+                              task_id='guard-fixture', requester_id='codex-fixture',
+                              gate_ref='01FIXTURERUN0001/review', answer='Option 1')]
+    save()
+    result = push(base)
+    assert result.returncode == 0, ('answered gate push', result.stderr)
+    remove()
+    data['decisions'][0]['status'] = 'open'
+    save()
+    result = push(base)
+    assert result.returncode != 0 and 'open' in result.stderr.lower() and absent(), result.stderr
+    data['decisions'] = []
     result = run(['git', 'push', target, base+':refs/heads/unbound-evidence'], private, env, ok=False)
     assert result.returncode == 0, 'Unrelated evidence ref was subjected to a task-bound publication check'
     run(['git', '--git-dir', target, 'update-ref', '-d', 'refs/heads/unbound-evidence'], source)

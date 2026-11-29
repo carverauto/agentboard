@@ -47,8 +47,10 @@ The wrapper admits that response only when every decision holding the task is
 an answered `ask_user_gate` filed by this seat on this task with `gate_ref`
 `RUN/<step>`. An open decision, another seat's or task's decision, a different
 run, or a missing `--run` stays refused, as do `run` and `rerun`. The pre-push
-fence is unchanged: once the response is recorded, renew the claim and
-acknowledge the decision before the pipeline reaches its push step.
+hook admits the same answered gate (it cannot see run IDs, so any of this
+seat's answered gates on the task), so a response that runs straight through
+to push is not refused. Open or foreign decisions still block push. Renew the
+claim and acknowledge the decision once the response is recorded.
 
 The seat may belong to any repository. The wrapper finds `publication-guard`
 and `launch-seat` beside itself; the target repository needs no agentboard

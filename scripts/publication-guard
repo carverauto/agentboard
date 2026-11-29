@@ -34,7 +34,7 @@ def record(argv):
         raise Refused("Publication evidence is not valid JSON") from error
 
 
-def check(context, branch, respond_run=None):
+def check(context, branch, respond_run=None, hook=False):
     task = record(['agentboard', '--url', context['url'], '--agent', context['agent'],
                    '--model', context['model'], '--harness', context['harness'],
                    '--json', 'task', 'show', context['task']]).get('task')
@@ -47,7 +47,7 @@ def check(context, branch, respond_run=None):
     if not task.get('claim_expires_at'):
         raise Refused("Publication requires a live task claim")
     if task.get('held_by_decision') is not False:
-        if not respond_run:
+        if not respond_run and not hook:
             raise Refused("Publication cannot bypass an unresolved task decision")
         answered_gate_hold(context, respond_run)
     url = task.get('pr_url')
@@ -81,14 +81,16 @@ RUN_ID = re.compile(r'[0-9A-Za-z]{10,64}')
 
 
 def answered_gate_hold(context, run):
-    """Admit `respond --run RUN` only to apply an answered canonical gate (GH271).
+    """Admit applying an answered canonical gate (GH271).
 
     Every decision still holding the task must be an answered ask_user_gate
-    filed by this seat on this task for exactly this native run. Open, foreign
-    or mismatched holds stay fail-closed. Pre-push keeps fencing every hold:
-    renew and acknowledge after the response is recorded, before publication.
+    filed by this seat on this task. `respond --run RUN` additionally requires
+    the decision's gate to belong to exactly that native run; the pre-push hook
+    (run=None) cannot see run IDs and admits any of this seat's answered gates,
+    so a response that runs straight through to push is not refused before the
+    seat acknowledges. Open, foreign or mismatched holds stay fail-closed.
     """
-    if not RUN_ID.fullmatch(run):
+    if run is not None and not RUN_ID.fullmatch(run):
         raise Refused("Answered-decision response needs an exact native run id")
     page = record(['agentboard', '--url', context['url'], '--agent', context['agent'],
                    '--model', context['model'], '--harness', context['harness'],
@@ -107,7 +109,7 @@ def answered_gate_hold(context, run):
                 or not isinstance(decision.get('answer'), str) or not decision['answer'].strip()):
             raise Refused("Only this seat's answered gate decision can be applied")
         gate = decision.get('gate_ref')
-        if not isinstance(gate, str) or gate.split('/', 1)[0] != run or '/' not in gate:
+        if not isinstance(gate, str) or '/' not in gate or (run is not None and gate.split('/', 1)[0] != run):
             raise Refused("Answered decision is bound to a different native gate")
 
 
@@ -167,7 +169,7 @@ def fresh_base(context, head):
 
 
 def admit_head(context, branch, head):
-    task = check(context, branch)
+    task = check(context, branch, hook=True)
     try:
         verdict, default, base = fresh_base(context, head)
         evidence = f'publication-base: {verdict}; head={head}; default_ref={default}; default_tip={base}'
