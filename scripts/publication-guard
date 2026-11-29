@@ -109,7 +109,8 @@ def answered_gate_hold(context, run):
                 or not isinstance(decision.get('answer'), str) or not decision['answer'].strip()):
             raise Refused("Only this seat's answered gate decision can be applied")
         gate = decision.get('gate_ref')
-        if not isinstance(gate, str) or '/' not in gate or (run is not None and gate.split('/', 1)[0] != run):
+        parts = gate.split('/') if isinstance(gate, str) else []
+        if len(parts) != 2 or not all(parts) or (run is not None and parts[0] != run):
             raise Refused("Answered decision is bound to a different native gate")
 
 

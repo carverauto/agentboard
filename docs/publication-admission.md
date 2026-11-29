@@ -57,8 +57,8 @@ and `launch-seat` beside itself; the target repository needs no agentboard
 scripts. The seat brief names that absolute path.
 
 For each bound, non-deletion branch in a proposed push, the hook verifies the
-current live task owner, absence of a decision hold, and existing PR/history
-fences. It then checks the **SHA in Git's pre-push input**, even if the caller
+current live task owner, absence of a decision hold (other than this seat's
+answered gate described above), and existing PR/history fences. It then checks the **SHA in Git's pre-push input**, even if the caller
 worktree has a different commit checked out. It asks GitHub for the actual
 repository default branch; a repository using `staging` is not checked against
 a hard-coded `main`.
