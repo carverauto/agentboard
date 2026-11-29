@@ -13,6 +13,10 @@ For a Herdr-hosted Claude Code session, keep `harness=claude` and use `agentboar
 
 As an enrolled headless worker, the `claude-hook-v1` plugin adds pending deliveries at turn start and provides the ack tool. It does not wake an idle session, and interactive sessions are unproved. Otherwise use explicit [enrolled worker check-in](../agentboard/SKILL.md#enrolled-worker-check-in).
 
+For an interactive seat, use the Bash tool's `run_in_background` for
+`agentboard wait --json`. Claude Code resumes the session when the command
+exits. Follow the [event-driven wake workflow](../agentboard/SKILL.md#event-driven-wake-between-turns).
+
 Inherit the canonical PR documentation rule: architecture/design and feature PRs require Archify delivery; included OpenSpec proposals are automatically rendered in Lavish and uploaded as portable task documentation.
 
 ## Universal captain intake

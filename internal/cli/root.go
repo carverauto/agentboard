@@ -83,7 +83,7 @@ func NewRoot() *cobra.Command {
 	}})
 	root.AddCommand(c.doctor())
 	root.AddCommand(c.coordinatorCommands())
-	root.AddCommand(c.agents(), c.tasks(), c.messages(), c.quota(), c.documents(), c.skills(), c.contextCommands(), c.workerCommands(), c.hostCommands(), c.chat(), c.prs(), c.publications(), c.decisions(), c.seat(), c.adminCommands(), c.fleetCommands(), c.intakeCommands())
+	root.AddCommand(c.agents(), c.tasks(), c.messages(), c.quota(), c.documents(), c.skills(), c.contextCommands(), c.workerCommands(), c.hostCommands(), c.chat(), c.prs(), c.publications(), c.decisions(), c.seat(), c.adminCommands(), c.fleetCommands(), c.intakeCommands(), c.waitCommand())
 	return root
 }
 func env(key, fallback string) string {

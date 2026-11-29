@@ -2,9 +2,11 @@ package cli
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"time"
@@ -38,53 +40,86 @@ func (c *commands) watchCommand(resource string, filters []string) *cobra.Comman
 	return cmd
 }
 func (c *commands) watch(cmd *cobra.Command, resource string, q url.Values) error {
-	if !config.ValidID(c.cfg.Actor.ID) {
-		return errors.New("Watch requires a valid --agent / AGENT_ID")
-	}
-	q.Del("limit")
-	q.Del("cursor")
 	if resource == "quota" {
 		if stale := c.staleAfter(cmd); stale != "" {
 			q.Set("stale_after", stale)
 		}
 	}
-	api, err := client.New(c.cfg)
+	required := 2
+	if resource == "quota" {
+		required = 3
+	}
+	api, err := c.watchClient(cmd.Context(), required)
 	if err != nil {
 		return err
 	}
 	defer api.Close()
-	meta, err := api.JSON(cmd.Context(), "GET", "meta", nil, nil)
+	return follow(cmd.Context(), cmd.ErrOrStderr(), api, resource, q, func(line []byte, reconnect bool) (bool, error) {
+		var snapshot map[string]any
+		if err := json.Unmarshal(line, &snapshot); err != nil {
+			return false, errWatchFrame{err}
+		}
+		if reconnect {
+			snapshot["reason"] = "reconnect"
+		}
+		encoded, _ := json.Marshal(snapshot)
+		return false, c.output(cmd.OutOrStdout(), encoded)
+	})
+}
+
+// watchClient opens an API client for the caller's own watch streams after
+// checking the caller identity and the server's watch schema floor.
+func (c *commands) watchClient(ctx context.Context, required int) (*client.Client, error) {
+	if !config.ValidID(c.cfg.Actor.ID) {
+		return nil, errors.New("Watch requires a valid --agent / AGENT_ID")
+	}
+	api, err := client.New(c.cfg)
 	if err != nil {
-		return err
+		return nil, err
+	}
+	meta, err := api.JSON(ctx, "GET", "meta", nil, nil)
+	if err != nil {
+		api.Close()
+		return nil, err
 	}
 	var version struct {
 		API    int `json:"api_version"`
 		Schema int `json:"schema_version"`
 	}
-	required := 2
-	if resource == "quota" {
-		required = 3
-	}
 	if json.Unmarshal(meta, &version) != nil || version.API != 1 || version.Schema < required {
-		return &client.Error{Code: "schema_unavailable", Message: fmt.Sprintf("Watch requires API v1 and schema %d or later", required)}
+		api.Close()
+		return nil, &client.Error{Code: "schema_unavailable", Message: fmt.Sprintf("Watch requires API v1 and schema %d or later", required)}
 	}
+	return api, nil
+}
+
+// errWatchFrame marks an unparseable stream frame. The stream is reopened,
+// which reloads durable state, instead of ending the follow loop.
+type errWatchFrame struct{ error }
+
+// follow reads one resource's NDJSON snapshot stream and hands each snapshot
+// to handle. The initial snapshot on reconnect reloads current state.
+// A handler error other than errWatchFrame ends the loop; done=true ends it cleanly.
+func follow(ctx context.Context, stderr io.Writer, api *client.Client, resource string, q url.Values, handle func(line []byte, reconnect bool) (bool, error)) error {
+	q.Del("limit")
+	q.Del("cursor")
 	reconnect := false
 	backoff := time.Second
 	for {
-		if cmd.Context().Err() != nil {
+		if ctx.Err() != nil {
 			return nil
 		}
-		response, err := api.Stream(cmd.Context(), resource+"/watch", q)
+		response, err := api.Stream(ctx, resource+"/watch", q)
 		if err == nil {
-			result := c.readWatch(cmd, response, reconnect)
+			result := readWatch(response, reconnect, handle)
 			if result.sawSnapshot {
 				backoff = time.Second
 			}
+			if result.done || ctx.Err() != nil {
+				return nil
+			}
 			if result.outputErr != nil {
 				return result.outputErr
-			}
-			if cmd.Context().Err() != nil {
-				return nil
 			}
 			err = result.readErr
 			if err == nil {
@@ -104,11 +139,11 @@ func (c *commands) watch(cmd *cobra.Command, resource string, q url.Values) erro
 				retry = remote.RetryAfter
 			}
 		}
-		fmt.Fprintln(cmd.ErrOrStderr(), "ab: watch disconnected; reconnecting:", err)
+		fmt.Fprintln(stderr, "ab: watch disconnected; reconnecting:", err)
 		reconnect = true
 		timer := time.NewTimer(retry)
 		select {
-		case <-cmd.Context().Done():
+		case <-ctx.Done():
 			timer.Stop()
 			return nil
 		case <-timer.C:
@@ -124,28 +159,30 @@ func (c *commands) watch(cmd *cobra.Command, resource string, q url.Values) erro
 
 type watchRead struct {
 	sawSnapshot bool
+	done        bool
 	readErr     error
 	outputErr   error
 }
 
-func (c *commands) readWatch(cmd *cobra.Command, response *http.Response, reconnect bool) watchRead {
+func readWatch(response *http.Response, reconnect bool, handle func(line []byte, reconnect bool) (bool, error)) watchRead {
 	defer response.Body.Close()
 	result := watchRead{}
 	scanner := bufio.NewScanner(response.Body)
 	scanner.Buffer(make([]byte, 64<<10), client.MaxResponseBytes)
 	for scanner.Scan() {
-		var snapshot map[string]any
-		if err := json.Unmarshal(scanner.Bytes(), &snapshot); err != nil {
-			result.readErr = err
+		done, err := handle(scanner.Bytes(), reconnect && !result.sawSnapshot)
+		var frame errWatchFrame
+		if errors.As(err, &frame) {
+			result.readErr = frame.error
 			return result
 		}
-		if !result.sawSnapshot && reconnect {
-			snapshot["reason"] = "reconnect"
-		}
 		result.sawSnapshot = true
-		encoded, _ := json.Marshal(snapshot)
-		if err := c.output(cmd.OutOrStdout(), encoded); err != nil {
+		if err != nil {
 			result.outputErr = err
+			return result
+		}
+		if done {
+			result.done = true
 			return result
 		}
 	}
