@@ -76,7 +76,7 @@ def inbox(agent):
 rpc(':ok = Oban.stop_queue(queue: :delivery_scheduler); :ok = Oban.stop_queue(queue: :delivery_polling); '
     'Application.put_env(:agentboard, :cooperation_enabled, true); '
     'Application.put_env(:agentboard, :workflow_repositories, ["fixture/repo"])')
-for agent in ('seat-labelled', 'seat-linked', 'seat-coordinator'):
+for agent in ('seat-labelled', 'seat-owner', 'seat-linked', 'seat-coordinator'):
     ab('agent', 'register', owner=agent)
     ab('agent', 'heartbeat', '--status', 'busy', owner=agent)
 hook_file = Path(os.environ['TEST_TMPDIR'], 'github-hook-material')
@@ -87,16 +87,18 @@ rpc('Application.put_env(:agentboard, :workflow_webhook_secret_file, ' + json.du
 assert hook('check_run', check_run(1, 'a' * 40) | dict(repository=dict(full_name='foreign/repo')))[0] == 403
 assert hook('deployment', {})[0] == 400
 
-# Label route: the seat label wins and names the PR, check and run URL.
-ab('task', 'create', '--id', 'labelled-task', '--title', 'Labelled PR', '--repo', REPO,
-   '--pr', f'https://github.com/{REPO}/pull/11', owner='seat-labelled')
-ab('task', 'claim', 'labelled-task', owner='seat-labelled')
+# Label route: the seat label wins over the linked assignee and names the PR,
+# check and run URL.
+ab('task', 'create', '--id', 'owned-task', '--title', 'Labelled PR', '--repo', REPO,
+   '--pr', f'https://github.com/{REPO}/pull/11', owner='seat-owner')
+ab('task', 'claim', 'owned-task', owner='seat-owner')
 assert hook('pull_request', labels(11, 'bug', 'seat:seat-labelled')) == (
     200, {'status': 'recorded', 'seat': 'seat-labelled'})
 code, result = hook('check_run', check_run(11, 'a' * 40), delivery='fixed-delivery')
 assert code == 202 and result['wakes'][0]['status'] == 'woken', result
 [wake] = inbox('seat-labelled')
-assert wake['kind'] == 'task_order' and wake['task_id'] == 'labelled-task', wake
+assert wake['kind'] != 'task_order' and wake.get('task_id') is None, wake
+assert inbox('seat-owner') == []
 assert f'https://github.com/{REPO}/pull/11' in wake['body'] and 'lint (failure)' in wake['body']
 assert 'https://app.buildbuddy.io/invocation/fixture' in wake['body']
 
@@ -117,6 +119,7 @@ code, result = hook('workflow_run', dict(action='completed', repository=dict(ful
 assert code == 202 and result['queued'] and result['wakes'][0]['status'] == 'woken', result
 woken = inbox('seat-labelled')
 assert len(woken) == 2 and any('CI (timed_out)' in m['body'] for m in woken), woken
+assert inbox('seat-owner') == []
 
 # Without a label the board task's PR link routes to its current assignee.
 ab('task', 'create', '--id', 'linked-task', '--title', 'Linked PR', '--repo', REPO,
@@ -137,8 +140,13 @@ assert code == 202 and result['wakes'] == [
 suite_wakes = [m for m in inbox('seat-linked') if f'Run: https://github.com/{REPO}/pull/12/checks.' in m['body']]
 assert len(suite_wakes) == 1 and suite_wakes[0]['task_id'] == 'linked-task', suite_wakes
 
-# Removing the seat label falls back to the link; unknown PRs stay unrouted.
+# Removing the seat label routes the same PR's next failing head to the
+# linked assignee; unknown PRs stay unrouted.
 assert hook('pull_request', labels(11, 'bug', action='unlabeled'))[1]['seat'] is None
+assert hook('check_run', check_run(11, '8' * 40))[0] == 202
+[wake] = inbox('seat-owner')
+assert wake['kind'] == 'task_order' and wake['task_id'] == 'owned-task', wake
+assert len(inbox('seat-labelled')) == 2
 code, result = hook('check_run', check_run(13, 'f' * 40))
 assert code == 202 and result['wakes'][0]['status'] == 'unrouted', result
 assert inbox('seat-coordinator') == []

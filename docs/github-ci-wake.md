@@ -72,3 +72,7 @@ public authentication and must stay on the trusted network.
 - PRs are accepted when the payload omits the base repository ID; fork PRs still need a seat label or task link to route.
 - Anyone who can edit labels on a watched repository can route that PR's CI notices to a registered seat.
 - Two concurrent deliveries of the same `X-GitHub-Delivery` ID may both be handled (handlers are idempotent per PR head).
+- A second failing head while a poll repair episode is open relies on the hook; the poll only reminds.
+- A linked task with no repo gets the board message but no host wake intent.
+- A stale redelivered `labeled` event can restore a removed seat label.
+- A handoff racing a wake can notify the former assignee.

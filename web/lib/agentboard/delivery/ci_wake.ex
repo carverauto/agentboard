@@ -26,7 +26,10 @@ defmodule Agentboard.Delivery.CiWake do
   def seen?(delivery) do
     match?(
       %{rows: [_]},
-      Repo.statement!("SELECT 1 FROM github_hook_deliveries WHERE id=$1", [delivery])
+      Repo.statement!(
+        "SELECT 1 FROM github_hook_deliveries WHERE id=$1 AND received_at >= clock_timestamp() - interval '7 days'",
+        [delivery]
+      )
     )
   end
 
@@ -35,7 +38,8 @@ defmodule Agentboard.Delivery.CiWake do
 
   def remember(delivery, event) do
     Repo.statement!(
-      "INSERT INTO github_hook_deliveries(id,event,received_at) VALUES ($1,$2,clock_timestamp()) ON CONFLICT DO NOTHING",
+      "INSERT INTO github_hook_deliveries(id,event,received_at) VALUES ($1,$2,clock_timestamp()) " <>
+        "ON CONFLICT (id) DO UPDATE SET event=EXCLUDED.event, received_at=EXCLUDED.received_at",
       [delivery, event]
     )
 
@@ -213,7 +217,7 @@ defmodule Agentboard.Delivery.CiWake do
 
     task =
       case Repo.statement!(
-             "SELECT id, assignee_id FROM tasks WHERE lower(pr_url)=lower($1) AND status NOT IN ('done','cancelled') " <>
+             "SELECT id, assignee_id FROM tasks WHERE lower(pr_url)=lower($1) AND assignee_id IS NOT NULL AND status NOT IN ('done','cancelled') " <>
                "ORDER BY updated_at DESC LIMIT 1",
              [pr_url]
            ) do
