@@ -9,7 +9,7 @@
   "components": [
     { "id": "github", "type": "external", "label": "GitHub", "sublabel": "signed webhooks", "brand": "github", "pos": [40, 120], "size": [150, 68] },
     { "id": "router", "type": "security", "label": "farm01 router", "sublabel": "152.117.116.178:443", "pos": [330, 120], "size": [170, 68] },
-    { "id": "gateway", "type": "cloud", "label": "farm01-gateway", "sublabel": "192.168.7.10 hooks listener", "pos": [640, 120], "size": [190, 68] },
+    { "id": "gateway", "type": "cloud", "label": "farm01-public", "sublabel": "192.168.7.60 hooks-only Gateway", "pos": [640, 120], "size": [190, 68] },
     { "id": "hook", "type": "backend", "label": "Hook controller", "sublabel": "HMAC + delivery dedupe", "pos": [960, 120], "size": [180, 68] },
     { "id": "wake", "type": "backend", "label": "CiWake", "sublabel": "label, then task PR link", "pos": [960, 330], "size": [180, 68] },
     { "id": "db", "type": "database", "label": "PostgreSQL", "sublabel": "seat labels, per-head claims", "brand": "postgresql", "pos": [960, 520], "size": [180, 68] },

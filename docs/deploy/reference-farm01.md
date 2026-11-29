@@ -745,12 +745,15 @@ exposes only that endpoint publicly:
 | Piece | Value |
 | --- | --- |
 | Hostname | `agentboard-hooks.carverauto.dev`, public A record `152.117.116.178` (farm01 router) published by external-dns from the route's target annotation |
-| Router | Port-forward `152.117.116.178:443` to the `farm01-gateway` VIP `192.168.7.10:443`. Port 80 is not needed |
-| Listener | `farm01-edge/farm01-gateway` section `agentboard-hooks-https` (HTTPS only, routes from namespace `agentboard`), in the private GitOps repo |
+| Router | Port-forward `152.117.116.178:443` to `192.168.7.60:443` only. No port 80 |
+| Listener | Gateway `farm01-edge/farm01-public` (own Envoy, LoadBalancer `192.168.7.60`) section `agentboard-hooks-https` (HTTPS only, routes from namespace `agentboard`), in the private GitOps repo. The private `farm01-gateway` (`192.168.7.10`) is never forwarded |
 | TLS | Certificate `agentboard-hooks` -> Secret `agentboard-hooks-tls` from `carverauto-issuer` (DNS01, Cloudflare); exact-name solver selector |
 | Route | [`hooks-httproute.yaml`](../../k8s/overlays/farm01/hooks-httproute.yaml): `POST` to the exact path `/api/v1/hooks/github` only. Anything else gets the Gateway's 404 |
 | Secret | The #140 `agentboard-workflow-hook` Secret and mount above |
 | Repositories | `carverauto/agentboard`, `carverauto/serviceradar`, `carverauto/serviceradar-commercial` |
+
+Envoy picks a listener by the client-supplied hostname (SNI and `Host`), so
+public traffic must never reach the private Gateway; DNS does not prevent it.
 
 Roll out the image and its [schema migration](../release.md#schema-50-github-ci-failure-wake)
 before registering the webhook on each repository. Use the events in

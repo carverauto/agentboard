@@ -66,8 +66,9 @@ For each watched repository, one webhook:
 | Events | Check runs, Check suites, Pull requests, Workflow runs |
 | SSL verification | Enabled |
 
-Expose only that path publicly. The board UI and the rest of the API have no
-public authentication and must stay on the trusted network.
+Expose only that path publicly, on its own Gateway or address, not on a
+gateway that also serves private hostnames. The board UI and the rest of the
+API have no public authentication and must stay on the trusted network.
 
 ## Known limitations
 
@@ -84,3 +85,4 @@ public authentication and must stay on the trusted network.
 - After a task handoff the new owner should relink the PR; the old `seat:` label must be removed by hand.
 - `action_required` conclusions are left to the poll.
 - If a hook sent the first notice, a worker that enrolls (bootstrap) during that open poll episode can receive the poll's notice too.
+- A closed-then-reopened PR or an explicit repair disposition on the same head also counts as recovered and re-notifies.
