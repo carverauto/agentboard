@@ -119,6 +119,12 @@ code, result = hook('workflow_run', dict(action='completed',
     workflow_run=dict(id=77, name='CI', conclusion='timed_out', head_sha='d' * 40, head_branch='seat-branch',
         html_url=f'https://github.com/{REPO}/actions/runs/77', pull_requests=[pr(11)])))
 assert code == 202 and result['queued'] is False and result['wakes'][0]['status'] == 'woken', result
+# A pull_request run whose head branch is named like the default is still a PR run.
+assert hook('workflow_run', dict(action='completed',
+    repository=dict(full_name=REPO, id=REPO_ID, default_branch='main'),
+    workflow_run=dict(id=78, name='CI', event='pull_request', conclusion='success', head_sha='e' * 40,
+        head_branch='main', html_url=f'https://github.com/{REPO}/actions/runs/78', pull_requests=[pr(11)])))[1] == {
+    'queued': False, 'reason': 'not_default_branch', 'wakes': []}
 assert rpc('IO.puts(Enum.count(Ash.read!(Agentboard.Delivery.WorkflowRun)))').strip().splitlines()[-1] == '0'
 woken = inbox('seat-labelled')
 assert len(woken) == 2 and any('CI (timed_out)' in m['body'] for m in woken), woken

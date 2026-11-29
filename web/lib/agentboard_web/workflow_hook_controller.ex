@@ -121,9 +121,13 @@ defmodule AgentboardWeb.WorkflowHookController do
   defp handle("pull_request", _, _), do: {:ok, 200, %{status: "ignored"}}
 
   # The default-branch collector reads GitHub before deciding a run is off the
-  # default branch. When the signed payload already says so (every PR run),
-  # skip the cue so PR CI costs no API budget; the collector still verifies
-  # every run it does take.
+  # default branch. When the signed payload already says so (a PR event or a
+  # head branch other than the default), skip the cue so PR CI costs no API
+  # budget; the collector still verifies every run it does take.
+  defp queue_default_branch(_repository, _run_id, %{"workflow_run" => %{"event" => event}})
+       when event in ~w(pull_request pull_request_target),
+       do: {:ok, %{queued: false, reason: "not_default_branch"}}
+
   defp queue_default_branch(_repository, _run_id, %{
          "workflow_run" => %{"head_branch" => branch},
          "repository" => %{"default_branch" => default}

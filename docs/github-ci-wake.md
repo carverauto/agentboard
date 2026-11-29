@@ -83,3 +83,4 @@ public authentication and must stay on the trusted network.
 - A poll-created repair card assigned to the original submitter can take the PR-link route.
 - After a task handoff the new owner should relink the PR; the old `seat:` label must be removed by hand.
 - `action_required` conclusions are left to the poll.
+- If a hook sent the first notice, a worker that enrolls (bootstrap) during that open poll episode can receive the poll's notice too.
