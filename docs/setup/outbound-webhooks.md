@@ -190,5 +190,6 @@ accept only the verified captain capability:
 - Only the three decision events are supported; PR, CI and coordinator events come in later slices.
 - Captain replay binds a parked delivery to the target's current revision without rechecking that the target still subscribes to the event type. Replay only what you intend that receiver to see.
 - Delivery history is never pruned.
+- If webhooks are enabled but the targets manifest is missing or invalid, events are not captured (readiness reports status `invalid`); fix the manifest before relying on delivery.
 - The minute sweep is the only recovery for lost jobs; a delivery can wait up to a minute past its due time.
 - Live delivery to a real receiver is verified only by the deploy-time test decision, not by CI.

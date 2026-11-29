@@ -83,14 +83,8 @@ defmodule Agentboard.OutboundWebhooks.Destination do
   def public?({0, 0, 0, 0, 0, 0, hi, lo}) when hi != 0 or lo > 1, do: public?(v4(hi, lo))
   def public?({0x64, 0xFF9B, 0, 0, 0, 0, hi, lo}), do: public?(v4(hi, lo))
 
-  def public?({w1, _, _, _, _, _, _, _} = ip) when tuple_size(ip) == 8 do
-    not (ip == {0, 0, 0, 0, 0, 0, 0, 0} or ip == {0, 0, 0, 0, 0, 0, 0, 1} or
-           (w1 &&& 0xFE00) == 0xFC00 or
-           (w1 &&& 0xFFC0) == 0xFE80 or
-           (w1 &&& 0xFFC0) == 0xFEC0 or
-           (w1 &&& 0xFF00) == 0xFF00 or
-           (w1 == 0x64 and elem(ip, 1) == 0xFF9B and elem(ip, 2) == 1) or
-           (w1 == 0x2001 and elem(ip, 1) == 0x0DB8))
+  def public?({w1, w2, _, _, _, _, _, _} = ip) when tuple_size(ip) == 8 do
+    (w1 &&& 0xE000) == 0x2000 and not (w1 == 0x2001 and w2 == 0x0DB8) and w1 != 0x2002
   end
 
   def public?(_), do: false
