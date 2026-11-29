@@ -416,6 +416,8 @@ defmodule Agentboard.OutboundWebhooks do
   # Readiness gaps wait without consuming budget; the 24-hour window still applies.
   defp wait(row, reason, now, seconds) do
     next = DateTime.add(now, seconds)
+    # Key failures arrive as atoms, DNS failures as strings; store text.
+    reason = to_string(reason)
 
     Repo.statement!(
       "UPDATE outbound_webhook_deliveries SET state='retry_wait', reason=$2, next_eligible_at=$3, updated_at=$4 WHERE id=$1",

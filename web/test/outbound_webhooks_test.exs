@@ -161,9 +161,12 @@ defmodule Agentboard.OutboundWebhooksTest do
     defp chain(host) do
       san = {:Extension, {2, 5, 29, 17}, false, [{:dNSName, String.to_charlist(host)}]}
 
+      # OTP defaults to an EC key with SHA-1, which TLS 1.2/1.3 servers reject.
+      opts = [key: {:rsa, 2048, 65_537}, digest: :sha256]
+
       :public_key.pkix_test_data(%{
-        server_chain: %{root: [], intermediates: [], peer: [extensions: [san]]},
-        client_chain: %{root: [], intermediates: [], peer: []}
+        server_chain: %{root: opts, intermediates: [], peer: opts ++ [extensions: [san]]},
+        client_chain: %{root: opts, intermediates: [], peer: opts}
       })
     end
 
