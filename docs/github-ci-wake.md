@@ -47,7 +47,8 @@ foreign base repository ID. A failure without an addressable recipient returns
   hook was down, unreachable or not yet registered). It claims the same
   per-head record before sending its first CI failure notice, so the hook and
   the poll never both send one. The first claim wins. Repair obligations and
-  reminders follow the existing poll rules.
+  reminders follow the existing poll rules. A head that recovered and then
+  fails again opens a new poll episode, which still sends its notice.
 
 `AGENTBOARD_COOPERATION_ENABLED=false` stops the wake (the response reports
 `cooperation_disabled`); signature checks, label recording and default-branch

@@ -188,15 +188,30 @@ defmodule Agentboard.Delivery.Accountability do
 
     # The GitHub hook and this poll share one first notice per PR head;
     # whichever sees the failure first wakes the owner. Reminders still run.
-    if CiWake.claim(
-         pr.owner <> "/" <> pr.repo,
-         pr.number,
-         result.head_sha,
-         responsible || "captain"
-       ),
-       do: capture(obligation, "failure", responsible)
+    # A head that already recovered and fails again opens a new episode,
+    # which notifies as before even though its first notice was claimed.
+    claimed =
+      CiWake.claim(
+        pr.owner <> "/" <> pr.repo,
+        pr.number,
+        result.head_sha,
+        responsible || "captain"
+      )
+
+    if claimed or refailed_head?(id, result.head_sha),
+      do: capture(obligation, "failure", responsible)
 
     obligation
+  end
+
+  defp refailed_head?(pull_request_id, head_sha) do
+    match?(
+      %{rows: [_]},
+      Repo.statement!(
+        "SELECT 1 FROM delivery_obligations WHERE pull_request_id=$1 AND head_sha=$2 AND resolved_at IS NOT NULL LIMIT 1",
+        [pull_request_id, head_sha]
+      )
+    )
   end
 
   def progress(task, action, data, actor, stamp) do
