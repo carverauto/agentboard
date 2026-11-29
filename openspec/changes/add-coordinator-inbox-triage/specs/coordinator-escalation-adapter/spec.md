@@ -41,7 +41,7 @@ The escalation payload SHALL contain only allowlisted public IDs and server-gene
 - THEN it retrieves only the referenced source through the existing authorized read boundary, without token-bearing links, widened public access or automatic acknowledgment.
 
 ### Requirement: Shared signed transport and key custody
-The adapter SHALL require #153's signature binding of exact bytes, event identity, timestamp and key ID; bounded freshness verification; authorized rotating/revocable keys; protected endpoint configuration; bounded retries and retained dead letters. It SHALL NOT provision credentials, accept unsigned fallback or follow redirects to another origin. Shared transport destination validation SHALL cover SSRF and DNS-rebinding risks.
+The adapter SHALL use the [#153 signature and receiver contract](../../../add-outbound-signed-webhooks/design.md#3-signature-and-receiver-contract) and require protected endpoint configuration, bounded retries and retained dead letters. It SHALL NOT provision credentials, accept unsigned fallback or follow redirects to another origin. Shared transport destination validation SHALL cover SSRF and DNS-rebinding risks.
 
 #### Scenario: Forged, stale or revoked signature
 - WHEN the receiver observes missing/invalid signature, stale timestamp or unknown/revoked key
