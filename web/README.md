@@ -17,14 +17,13 @@ Ecto migrations under `priv/repo/migrations` own all schema changes.
 ```
 
 All compilation, assets, and tests run on BuildBuddy. The database fixture
-extracts checksum-pinned PostgreSQL 18.3 Ubuntu packages in the remote action,
-starts a nonroot server bound only to loopback on an ephemeral port, creates
+extracts the [checksum-pinned PostgreSQL packages](../build/integration/postgres.MODULE.bazel)
+in the remote action, starts a nonroot server bound only to loopback on an ephemeral port, creates
 `agentboard_test`, and verifies TLS and rejection of insecure connections.
 Its trap stops the process and removes data on success or failure. It uses
 only generated, disposable credentials.
 
-The fixture's PostgreSQL patch version differs from the committed CNPG image
-pin. Without the Bazel setup, build with the repository `Dockerfile` instead
+Without the Bazel setup, build with the repository `Dockerfile` instead
 (see [building](../docs/setup/building.md)).
 
 Runtime database configuration is server-only: `DATABASE_URL` overrides split

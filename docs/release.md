@@ -11,6 +11,12 @@ Releases are built, tested, and packaged with Bazel on BuildBuddy remote executi
 
 The dashboard image uses a pinned Ubuntu Noble base, UID/GID 10001, release state under `/tmp`, and Erlang distribution turned off. Deployments supply a read-only root filesystem and a writable, bounded `/tmp`. The CLI image carries the static `agentboard` binary as its entrypoint and runs as `nobody`. The repository's `Dockerfile` builds an equivalent image for people without the Bazel setup ([building](setup/building.md)).
 
+Pinned `.deb` downloads use the primary package pool first and the upstream
+archive as a fallback when the pool rotates packages. Both sources must match
+the same SHA-256 pin. The URL lists and hashes live in the
+[PostgreSQL fixture module](../build/integration/postgres.MODULE.bazel) and
+[release runtime module](../build/release/runtime.MODULE.bazel).
+
 ## Automation
 
 - **BuildBuddy workflow** (`buildbuddy.yaml`): on pushes and pull requests to `main`, runs `//:acceptance` and builds the release artifacts and `//k8s:manifests`. It needs a `BUILDBUDDY_API_KEY` secret; `scripts/ci-bazelrc` writes it to the gitignored `.bazelrc.remote` without logging it.
@@ -30,6 +36,10 @@ The dashboard image uses a pinned Ubuntu Noble base, UID/GID 10001, release stat
   | `BUILDBUDDY_API_KEY` | Remote execution |
   | `HARBOR_BUILD_USERNAME`, `HARBOR_BUILD_PASSWORD` | Pull-only access to the mirrored base image |
   | `HARBOR_USERNAME`, `HARBOR_PASSWORD` | Publishing the agentboard images |
+
+Push the pinned tag from the approved commit on `main`, then dispatch the
+publish workflow with that tag. Review the draft before publishing it as a
+prerelease.
 
 ## Protected PR-test environment setup
 
