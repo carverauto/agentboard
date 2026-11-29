@@ -1,15 +1,17 @@
 # Default-branch workflow accountability
 
-A failed workflow after merge is separate from PR-head CI. GitHub's signed
-`workflow_run` completed hook queues a durable repository/run cue. The server
+A failed workflow after merge is separate from PR-head CI. An eligible signed
+`workflow_run` completion queues a durable repository/run cue. The server
 then reads the current default branch, run and attempt-specific jobs through
 its existing HTTPS transport and shared GitHub admission (at most 60 requests
 per minute). A second run and repository read rejects changing evidence.
 
-The collector accepts only the configured repository's own default branch;
-`pull_request` and `pull_request_target` events cannot establish default-branch
-health. Default branches are read from GitHub, so a repository using `staging`
-is handled without assuming `main`. Provider-supplied URLs are never followed.
+A completed run whose signed payload has a `pull_request` or
+`pull_request_target` event, or names a `head_branch` other than the
+repository's `default_branch`, is skipped before the collector makes any
+GitHub API calls. For queued cues, the collector verifies the event type and
+reads the current default branch from GitHub. Repositories using `staging` are
+handled without assuming `main`. Provider-supplied URLs are never followed.
 
 ## Operator setup
 
@@ -22,9 +24,8 @@ this change nor webhook registration enables observation or cooperation.
 2. Set `AGENTBOARD_WORKFLOW_REPOSITORIES=OWNER/REPO,OWNER/SECOND_REPO` to the
    exact repository full names (at most 20). The product defaults watch its
    board and ServiceRadar repositories; scope changes are operator-controlled.
-3. In each watched GitHub repository, configure an HTTPS webhook to
-   `https://agentboard.example.com/api/v1/hooks/github`, content type
-   `application/json`, with that secret and the **Workflow runs** event.
+3. Register the [shared GitHub webhook](github-ci-wake.md#github-settings) in
+   each watched repository. **Workflow runs** supplies the default-branch cues.
 4. Configure the existing server GitHub credential with repository metadata,
    Actions read and pull-request read permissions. Keep its operator-pinned
    API URL and verified TLS configuration.
@@ -34,8 +35,8 @@ this change nor webhook registration enables observation or cooperation.
    before setup or during a server outage require operator redelivery.
 
 The intake rejects missing/invalid SHA-256 HMAC signatures, unlisted repos,
-non-completed cues and bodies larger than 1 MiB. It retains no webhook body,
-credential, runner log or raw provider error. An accepted cue commits with its
+non-completed workflow-run cues and bodies larger than 1 MiB. It retains no
+webhook body, credential, runner log or raw provider error. An accepted cue commits with its
 Oban job; minute recovery requeues durable due cues after process/job failure.
 Budget denial, provider cooldown, incomplete pagination, changed attempts and
 pending reruns defer collection without creating recovery evidence. Collection

@@ -554,8 +554,15 @@ and columns, which older code ignores. Behavior is in
 Migration `20261008004800` expands the `agents.agent_kind` check constraint to
 admit `'helper'` and the `agent_api_credentials.agent_credential_scope` check
 constraint to admit `'helper'` (with empty `channel_ids`). The stamp uses
-`GREATEST(version, 48)`, so it never lowers a higher stamp. Readiness requires
-schema 48. The down migration always raises, including when no helper
-agent or helper credential exists. Roll back by deploying a compatible image
+`GREATEST(version, 48)`, so it never lowers a higher stamp. Readiness required
+schema 48 at that stage. The down migration always raises, including when no
+helper agent or helper credential exists. Roll back by deploying a compatible image
 and keeping the widened check constraints, which older code ignores. See
 [work intake](setup/intake.md) and the [API reference](api.md#work-intake-schema-45).
+
+## Schema 50: GitHub CI failure wake
+
+Migrate and serve the same image. Readiness checks the schema stamp and the
+webhook bookkeeping tables in [the migration](../web/priv/repo/migrations/20261008005000_github_ci_wake.exs).
+Keep those tables when rolling back to a compatible image. See
+[PR CI failure wake](github-ci-wake.md) for behavior and operator settings.

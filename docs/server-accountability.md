@@ -9,8 +9,9 @@ production rollout or universal wake support.
 ## Responsibility
 
 The collector's fenced transaction creates an immutable snapshot, current
-projection, one active failure episode/repair task and one source intent. Initial
-responsibility uses immutable original task submission links. Missing or
+projection and one active failure episode/repair task. Initial notice capture
+follows the [shared PR-head claim rules](github-ci-wake.md#dedupe-and-the-poll-backstop).
+Initial responsibility uses immutable original task submission links. Missing or
 conflicting provenance goes to the captain queue. A restricted initial owner
 (reserved without a captain grant, or out_of_service) likewise leaves the
 repair task open and unassigned with responsibility in the captain queue, and

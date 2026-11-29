@@ -253,7 +253,27 @@ func (c *commands) taskMetadata(action string) *cobra.Command {
 			method = http.MethodPost
 			path += "/link"
 		}
-		return c.request(cmd, method, path, nil, data)
+		if action != "link" || pr == "" {
+			return c.request(cmd, method, path, nil, data)
+		}
+		raw, err := c.call(cmd, method, path, nil, data)
+		if err != nil {
+			return err
+		}
+		if err := c.output(cmd.OutOrStdout(), raw); err != nil {
+			return err
+		}
+		// Only the owning seat labels its PR; a coordinator linking someone
+		// else's task must not redirect CI wakes to itself.
+		var linked struct {
+			Task struct {
+				Assignee string `json:"assignee_id"`
+			} `json:"task"`
+		}
+		if json.Unmarshal(raw, &linked) == nil && linked.Task.Assignee == c.cfg.Actor.ID {
+			labelSeatPR(cmd.ErrOrStderr(), c.cfg.Actor.ID, pr)
+		}
+		return nil
 	}
 	return cmd
 }

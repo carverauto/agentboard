@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "PR CI failure wake (agentboard #278)",
+    "quality_profile": "showcase",
+    "viewBox": [1180, 640]
+  },
+  "components": [
+    { "id": "github", "type": "external", "label": "GitHub", "sublabel": "signed webhooks", "brand": "github", "pos": [40, 120], "size": [150, 68] },
+    { "id": "router", "type": "security", "label": "farm01 router", "sublabel": "152.117.116.178:443", "pos": [330, 120], "size": [170, 68] },
+    { "id": "gateway", "type": "cloud", "label": "farm01-public", "sublabel": "192.168.7.60 hooks-only Gateway", "pos": [640, 120], "size": [190, 68] },
+    { "id": "hook", "type": "backend", "label": "Hook controller", "sublabel": "HMAC + delivery dedupe", "pos": [960, 120], "size": [180, 68] },
+    { "id": "wake", "type": "backend", "label": "CiWake", "sublabel": "label, then task PR link", "pos": [960, 330], "size": [180, 68] },
+    { "id": "db", "type": "database", "label": "PostgreSQL", "sublabel": "seat labels, per-head claims", "brand": "postgresql", "pos": [960, 520], "size": [180, 68] },
+    { "id": "poll", "type": "backend", "label": "PR poll", "sublabel": "backstop for missed hooks", "pos": [640, 520], "size": [190, 68] },
+    { "id": "message", "type": "messagebus", "label": "Board message", "sublabel": "task_order + unread_dm intent", "pos": [640, 330], "size": [190, 68] },
+    { "id": "seat", "type": "frontend", "label": "Owning seat", "sublabel": "agentboard wait wakes", "pos": [330, 330], "size": [170, 68] }
+  ],
+  "connections": [
+    { "id": "gh-router", "from": "github", "to": "router", "label": "HTTPS", "variant": "emphasis" },
+    { "id": "router-gw", "from": "router", "to": "gateway", "label": "port-forward" },
+    { "id": "gw-hook", "from": "gateway", "to": "hook", "label": "POST hook path" },
+    { "id": "hook-wake", "from": "hook", "to": "wake", "label": "failed check", "labelAt": [1050, 259] },
+    { "id": "wake-message", "from": "wake", "to": "message", "label": "first per head" },
+    { "id": "message-seat", "from": "message", "to": "seat", "label": "wake", "variant": "emphasis" },
+    { "id": "wake-db", "from": "wake", "to": "db", "label": "claim", "labelAt": [1050, 459] },
+    { "id": "poll-db", "from": "poll", "to": "db", "label": "same claim", "variant": "dashed" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "Event-driven fast path", "items": ["No GitHub API read on the hook path", "Only POST /api/v1/hooks/github is public"] },
+    { "dot": "amber", "title": "Poll stays as backstop", "items": ["Hook and poll share one claim per PR head", "Whichever sees the failure first sends the notice"] }
+  ]
+}
