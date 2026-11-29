@@ -20,9 +20,10 @@ same HMAC secret file and the same `AGENTBOARD_WORKFLOW_REPOSITORIES` allowlist.
 3. A completed `workflow_run`, `check_suite` or `check_run` with conclusion
    `failure`, `timed_out` or `startup_failure` names its PRs in the payload.
    For each PR that passes the payload filter, the server prefers the labelled
-   seat if it is registered and has not retired. The fallback is the assignee
-   of the most recently updated open, assigned board task linked to the PR.
-   The same registration and retirement checks apply to that assignee.
+   seat if it is registered and has not retired. The server considers the
+   most recently updated nonterminal, assigned board task linked to the PR.
+   If the label does not resolve, that task's assignee is the fallback,
+   subject to the same registration and retirement checks.
 4. The server sends one board message to the recipient: a `task_order` when
    the task is the recipient's and admission allows it, otherwise a note. The
    message names the PR, abbreviated head SHA, check or workflow name (app
@@ -51,13 +52,14 @@ foreign base repository ID. A failure without an addressable recipient returns
   hook was down, unreachable or not yet registered). It claims the same
   per-head record when opening a repair episode. An existing hook claim
   suppresses the poll's initial capture for a head without a resolved episode.
-  Repair obligations and reminders follow the existing poll rules. A head
-  that recovered and then fails again opens a new poll episode, which still
-  sends its notice.
+  Repair obligations and reminders follow the existing poll rules. A new
+  poll episode can send a notice for the same head if that head already has
+  a resolved obligation.
 
-`AGENTBOARD_COOPERATION_ENABLED=false` stops the wake (the response reports
-`cooperation_disabled`); signature checks, label recording and default-branch
-cues continue.
+The shared endpoint requires `AGENTBOARD_PR_OBSERVATION_ENABLED=true`.
+With observation enabled, `AGENTBOARD_COOPERATION_ENABLED=false` stops the
+PR wake (the response reports `cooperation_disabled`). Signature checks,
+label recording and default-branch cues continue.
 
 ## GitHub settings
 

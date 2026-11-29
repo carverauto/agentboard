@@ -1,7 +1,7 @@
 # Default-branch workflow accountability
 
-A failed workflow after merge is separate from PR-head CI. GitHub's signed
-`workflow_run` completed hook queues a durable repository/run cue. The server
+A failed workflow after merge is separate from PR-head CI. An eligible signed
+`workflow_run` completion queues a durable repository/run cue. The server
 then reads the current default branch, run and attempt-specific jobs through
 its existing HTTPS transport and shared GitHub admission (at most 60 requests
 per minute). A second run and repository read rejects changing evidence.
