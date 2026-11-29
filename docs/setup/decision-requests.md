@@ -53,8 +53,8 @@ board inbox message containing the request ID, verbatim question and answer, one
 the same IDs; changed answers conflict.
 
 ## Resume and release the hold
-Read the canonical decision and apply only that returned answer through
-`no-mistakes axi respond`; the active pipeline continues to own its fixes.
+Read the canonical decision and follow the [publication response procedure](../publication-admission.md#applying-an-answered-gate-decision)
+to apply its answer. The active pipeline continues to own its fixes.
 Explicitly renew the held task before acknowledging:
 
 ```sh
