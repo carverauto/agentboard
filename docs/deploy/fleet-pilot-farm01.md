@@ -39,33 +39,30 @@ the pilot uses its own allowlist file and leaves the agentboard one alone.
 ## 1. Release
 
 The Mac's installed CLI is 0.2.0 and has none of the fleet commands. This
-tree pins the release to `0.4.0`. Publish `v0.4.0` from the merged bump
-commit, following [the release process](../release.md). The publish job
-accepts only that tag, and only once the commit is on main. Confirm the
-pins:
+tree pins the release to `0.5.0`. Publish `v0.5.0` from the merged bump
+commit, following [the release process](../release.md#automation). Confirm
+the pins:
 
 ```sh
-git grep -n '0\.4\.0' -- .github/workflows scripts build web/mix.exs internal/cli/root.go build/integration MODULE.bazel README.md docs/setup/cli.md
+git grep -n '0\.5\.0' -- .github/workflows scripts build web/mix.exs internal/cli/root.go build/integration MODULE.bazel README.md docs/setup/cli.md
 ```
 
-The `ash_cloak` requirement in `web/mix.exs` is also `0.4.0`. That dependency
-pin is not the release. A commit that still pins `0.3.0`, including
-`8dae47b`, fails the release job before a draft exists. Wait for the
-helper-access lane (helper tokens and
+Keep the `ash_cloak` dependency at the version declared in `web/mix.exs`.
+Wait for the helper-access lane (helper tokens and
 `fleet status`) when the pilot should use them. Intake import is optional:
 it imports existing open issues into cards, and this pilot files its three
 issues with `intake file`.
 
 Tag the merged bump commit. Pushing a `v*` tag publishes images through
 [`.github/workflows/images.yml`](../../.github/workflows/images.yml) (`sha-<commit>`
-and `v0.4.0`). That workflow is separate from the manual `release.yml` run.
+and `v0.5.0`). That workflow is separate from the manual `release.yml` run.
 
 ```sh
 git fetch origin
-git tag v0.4.0 <bump-commit> && git push origin v0.4.0   # also starts images.yml
-gh workflow run release.yml -f tag=v0.4.0                # agentboard-release environment
-gh release edit v0.4.0 --draft=false --prerelease        # after the draft exists and you have reviewed it
-agentboard version                                        # 0.4.0 on the Mac, after installing the release binary
+git tag v0.5.0 <bump-commit> && git push origin v0.5.0   # also starts images.yml
+gh workflow run release.yml -f tag=v0.5.0                # agentboard-release environment
+gh release edit v0.5.0 --draft=false --prerelease        # after the draft exists and you have reviewed it
+agentboard version                                        # 0.5.0 on the Mac, after installing the release binary
 ```
 
 Installing that CLI does not move the farm01 image. The live pin is the
