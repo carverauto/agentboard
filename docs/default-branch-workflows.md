@@ -8,11 +8,10 @@ per minute). A second run and repository read rejects changing evidence.
 
 A completed run whose signed payload has a `pull_request` or
 `pull_request_target` event, or names a `head_branch` other than the
-repository's `default_branch`, is not queued, so PR CI costs no GitHub API
-budget. The collector accepts only the configured repository's own default branch;
-`pull_request` and `pull_request_target` events cannot establish default-branch
-health. Default branches are read from GitHub, so a repository using `staging`
-is handled without assuming `main`. Provider-supplied URLs are never followed.
+repository's `default_branch`, is skipped before the collector makes any
+GitHub API calls. For queued cues, the collector verifies the event type and
+reads the current default branch from GitHub. Repositories using `staging` are
+handled without assuming `main`. Provider-supplied URLs are never followed.
 
 ## Operator setup
 

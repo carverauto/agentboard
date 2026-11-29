@@ -1,6 +1,6 @@
 # PR CI failure wake
 
-When CI fails on a PR a seat owns, agentboard wakes that seat right away. The
+GitHub webhooks let Agentboard notify a seat of a failing PR before the next poll. The
 same signed endpoint that takes default-branch `workflow_run` cues
 (`POST /api/v1/hooks/github`, see [default-branch workflows](default-branch-workflows.md))
 also accepts `check_run`, `check_suite` and `pull_request` events. It uses the
@@ -9,7 +9,8 @@ same HMAC secret file and the same `AGENTBOARD_WORKFLOW_REPOSITORIES` allowlist.
 ## Flow
 
 1. When the owning seat runs `agentboard task link TASK --pr URL`, the CLI
-   labels the PR `seat:<agent-id>` through the seat's own `gh` login, creating
+   applies `seat:<agent-id>` to a PR linked with a canonical GitHub URL
+   (`https://github.com/OWNER/REPO/pull/N`) through the seat's own `gh` login, creating
    the label if the repository lacks it. Labelling is best effort: without
    `gh` or permission the CLI warns and the board link still routes. Linking a
    task you do not own does not label the PR.
@@ -19,11 +20,13 @@ same HMAC secret file and the same `AGENTBOARD_WORKFLOW_REPOSITORIES` allowlist.
 3. A completed `workflow_run`, `check_suite` or `check_run` with conclusion
    `failure`, `timed_out` or `startup_failure` names its PRs in the payload.
    For each PR that passes the payload filter, the server prefers the labelled
-   seat when it is a registered agent. The fallback is the assignee of the
-   most recently updated open, assigned board task linked to the PR.
+   seat if it is registered and has not retired. The fallback is the assignee
+   of the most recently updated open, assigned board task linked to the PR.
+   The same registration and retirement checks apply to that assignee.
 4. The server sends one board message to the recipient: a `task_order` when
    the task is the recipient's and admission allows it, otherwise a note. The
-   message names the PR, abbreviated head SHA, failing check, conclusion and run URL
+   message names the PR, abbreviated head SHA, check or workflow name (app
+   name or event type when the payload has no name), conclusion and run URL
    (`details_url`, such as a BuildBuddy invocation, before GitHub's
    `html_url`; when the event carries neither, the PR's
    `https://github.com/OWNER/REPO/pull/N/checks` page). `agentboard wait` picks up
@@ -40,15 +43,17 @@ foreign base repository ID. A failure without an addressable recipient returns
   already handled returns `200 duplicate`. An ID is recorded only after its
   event was handled, so a failed attempt can be redelivered. A request without
   a delivery ID is still processed.
-- One first notice per `(repository, PR, head SHA)`. GitHub reports one failure
-  through multiple event types. Inspect every failing check on the head when
-  the first notice arrives. A subsequent head can receive its own notice.
+- One shared first-notice claim per `(repository, PR, head SHA)`. GitHub
+  reports one failure through multiple event types. Inspect every failing
+  check on the head when the first notice arrives. A subsequent head can
+  receive its own notice.
 - PR observation polling stays on as the backstop for missed deliveries (the
   hook was down, unreachable or not yet registered). It claims the same
-  per-head record before sending its first CI failure notice, so the hook and
-  the poll never both send one. The first claim wins. Repair obligations and
-  reminders follow the existing poll rules. A head that recovered and then
-  fails again opens a new poll episode, which still sends its notice.
+  per-head record when opening a repair episode. An existing hook claim
+  suppresses the poll's initial capture for a head without a resolved episode.
+  Repair obligations and reminders follow the existing poll rules. A head
+  that recovered and then fails again opens a new poll episode, which still
+  sends its notice.
 
 `AGENTBOARD_COOPERATION_ENABLED=false` stops the wake (the response reports
 `cooperation_disabled`); signature checks, label recording and default-branch
