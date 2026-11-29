@@ -105,11 +105,9 @@ def task(suffix):
     return identifier
 
 
-def request(task_id, *, kind='merge', key=None):
+def request(task_id, *, kind='merge'):
     data = {'task': task_id, 'question': 'CAPTAIN-ONLY ' + SENSITIVE, 'findings': SENSITIVE,
             'options': ['Approve', 'Defer'], 'kind': kind}
-    if key:
-        data['request_key'] = key
     return api('decisions', data)['decision']
 
 
@@ -156,8 +154,8 @@ def test_capture_and_payload():
     assert readiness['unsupported_events'] == ['pr.merged', 'pr.conflicted', 'ci.failed_on_main', 'coordinator.missed']
 
     task_id = task('created')
-    decision = request(task_id, key='retry-1')
-    again = request(task_id, key='retry-1')
+    decision = request(task_id)
+    again = request(task_id)
     assert again['id'] == decision['id']
     rows = deliveries('decision.created', decision['id'])
     assert sorted(r['target'] for r in rows) == ['coordinator', 'escaped'], rows
