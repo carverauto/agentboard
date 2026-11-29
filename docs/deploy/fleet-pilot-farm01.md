@@ -40,17 +40,15 @@ the pilot uses its own allowlist file and leaves the agentboard one alone.
 
 The Mac's installed CLI is 0.2.0 and has none of the fleet commands. This
 tree pins the release to `0.5.0`. Publish `v0.5.0` from the merged bump
-commit, following [the release process](../release.md). The publish job
-accepts only that tag, and only once the commit is on main. Confirm the
-pins:
+commit, following [the release process](../release.md#automation). Confirm
+the pins:
 
 ```sh
 git grep -n '0\.5\.0' -- .github/workflows scripts build web/mix.exs internal/cli/root.go build/integration MODULE.bazel README.md docs/setup/cli.md
 ```
 
-The `ash_cloak` requirement in `web/mix.exs` is `0.4.0`. That dependency
-pin is not the release. A commit that still pins the previous release fails the release job before a draft exists. Wait for the
-helper-access lane (helper tokens and
+Keep the `ash_cloak` dependency at the version declared in `web/mix.exs`.
+Wait for the helper-access lane (helper tokens and
 `fleet status`) when the pilot should use them. Intake import is optional:
 it imports existing open issues into cards, and this pilot files its three
 issues with `intake file`.
