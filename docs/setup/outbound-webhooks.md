@@ -28,7 +28,7 @@ them is refused, and readiness lists them under `unsupported_events`.
 | `AGENTBOARD_OUTBOUND_WEBHOOKS_PAUSED` | `true` | Stop new send admission. Pending work is retained and sent after resume (within its 24-hour window). |
 | `AGENTBOARD_OUTBOUND_WEBHOOK_TARGETS_FILE` | unset | JSON manifest of at most eight targets. |
 | `AGENTBOARD_OUTBOUND_WEBHOOK_SECRETS_DIR` | unset | The one trusted root for signing-key files. |
-| `AGENTBOARD_OUTBOUND_WEBHOOK_CA_FILE` | system CA bundle | Optional extra CA bundle for receivers with a private CA. |
+| `AGENTBOARD_OUTBOUND_WEBHOOK_CA_FILE` | CAStore bundle | Replacement CA bundle for receivers with a private CA. |
 
 The queue and minute sweep only start when the board boots with webhooks enabled.
 
@@ -50,8 +50,11 @@ Manifest (no key bytes, ever):
 
 - `url` must be an exact HTTPS URL with no credentials, query or fragment. Redirects
   are never followed. Every DNS answer must be a public address (no loopback,
-  private, link-local, CGNAT, multicast, metadata or mapped forms); the connection
-  is pinned to the validated address while TLS verifies the configured hostname.
+  private, link-local, CGNAT, multicast or metadata addresses). IPv4-mapped,
+  IPv4-compatible and well-known NAT64 addresses are checked against the
+  embedded IPv4 address. Other IPv6 addresses must fall within `2000::/3`,
+  excluding `2001:db8::/32` and `2002::/16`. The connection is pinned to the
+  validated address while TLS verifies the configured hostname.
 - Changing a target's URL, events, key ID or key path creates a new **revision**.
   Pending deliveries for the old revision park as `configuration_changed` and only
   move to the new revision through an explicit captain replay.
@@ -187,9 +190,7 @@ accept only the verified captain capability:
 
 ## Known limitations (slice 1)
 
-- Only the three decision events are supported; PR, CI and coordinator events come in later slices.
 - Captain replay binds a parked delivery to the target's current revision without rechecking that the target still subscribes to the event type. Replay only what you intend that receiver to see.
-- Delivery history is never pruned.
 - If webhooks are enabled but the targets manifest is missing or invalid, events are not captured (readiness reports status `invalid`); fix the manifest before relying on delivery.
 - The minute sweep is the only recovery for lost jobs; a delivery can wait up to a minute past its due time.
 - Live delivery to a real receiver is verified only by the deploy-time test decision, not by CI.
