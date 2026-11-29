@@ -33,6 +33,23 @@ the verified Treehouse seat as the working directory (for example
 The wrapper installs the task-scoped native gate hook while preserving the
 native post-receive hook. Validation-step agents must not drive the pipeline.
 
+### Applying an answered gate decision
+
+A decision holds the task until its requester acknowledges it, so an answered
+ask-user gate still blocks publication. To apply the captain's answer, name the
+exact native run:
+
+```sh
+/path/to/agentboard/scripts/publish-seat TASK -- respond --run RUN --action fix ...
+```
+
+The wrapper admits that response only when every decision holding the task is
+an answered `ask_user_gate` filed by this seat on this task with `gate_ref`
+`RUN/<step>`. An open decision, another seat's or task's decision, a different
+run, or a missing `--run` stays refused, as do `run` and `rerun`. The pre-push
+fence is unchanged: once the response is recorded, renew the claim and
+acknowledge the decision before the pipeline reaches its push step.
+
 The seat may belong to any repository. The wrapper finds `publication-guard`
 and `launch-seat` beside itself; the target repository needs no agentboard
 scripts. The seat brief names that absolute path.
