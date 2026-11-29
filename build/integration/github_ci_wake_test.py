@@ -126,6 +126,17 @@ assert hook('check_run', check_run(12, 'e' * 40))[0] == 202
 [wake] = inbox('seat-linked')
 assert wake['task_id'] == 'linked-task'
 
+# A label naming an unregistered seat falls back to the link; a suite with no
+# run link points at the PR's checks page.
+assert hook('pull_request', labels(12, 'seat:7-retired-seat'))[1]['seat'] == '7-retired-seat'
+code, result = hook('check_suite', dict(action='completed', repository=dict(full_name=REPO, id=REPO_ID),
+    check_suite=dict(conclusion='failure', head_sha='9' * 40, app=dict(name='GitHub Actions'),
+                     pull_requests=[pr(12)])))
+assert code == 202 and result['wakes'] == [
+    {'pr': f'https://github.com/{REPO}/pull/12', 'status': 'woken'}], result
+suite_wakes = [m for m in inbox('seat-linked') if f'Run: https://github.com/{REPO}/pull/12/checks.' in m['body']]
+assert len(suite_wakes) == 1 and suite_wakes[0]['task_id'] == 'linked-task', suite_wakes
+
 # Removing the seat label falls back to the link; unknown PRs stay unrouted.
 assert hook('pull_request', labels(11, 'bug', action='unlabeled'))[1]['seat'] is None
 code, result = hook('check_run', check_run(13, 'f' * 40))
@@ -136,6 +147,6 @@ assert inbox('seat-coordinator') == []
 rpc('Application.put_env(:agentboard, :cooperation_enabled, false)')
 code, result = hook('check_run', check_run(12, '1' * 40))
 assert result['wakes'][0]['status'] == 'cooperation_disabled', result
-assert len(inbox('seat-linked')) == 1
+assert len(inbox('seat-linked')) == 2
 
 print('Signed CI failures woke the labelled or linked seat once per PR head')

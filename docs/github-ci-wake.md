@@ -18,14 +18,15 @@ same HMAC secret file and the same `AGENTBOARD_WORKFLOW_REPOSITORIES` allowlist.
    Zero or several seat labels record no seat.
 3. A completed `workflow_run`, `check_suite` or `check_run` with conclusion
    `failure`, `timed_out` or `startup_failure` names its PRs in the payload.
-   For each same-repository PR (at most five), the server picks the recipient:
-   the labelled seat, otherwise the assignee of the open board task whose
-   `pr_url` is that PR.
+   For each same-repository PR, the server picks the recipient: the labelled
+   seat when it is a registered agent, otherwise the assignee of the open
+   board task whose `pr_url` is that PR.
 4. The server sends one board message to the recipient: a `task_order` when
    the task is the recipient's and admission allows it, otherwise a note. The
    message names the PR, head SHA, failing check, conclusion and run URL
    (`details_url`, such as a BuildBuddy invocation, before GitHub's
-   `html_url`). Like any board DM it records an `unread_dm` wake intent, so
+   `html_url`; when the event carries neither, the PR's
+   `https://github.com/OWNER/REPO/pull/N/checks` page). Like any board DM it records an `unread_dm` wake intent, so
    `agentboard wait` and host wake delivery pick it up. No new transport.
 
 The server makes no GitHub API call for this flow. Fork PRs, PRs into another
@@ -63,3 +64,11 @@ For each watched repository, one webhook:
 
 Expose only that path publicly. The board UI and the rest of the API have no
 public authentication and must stay on the trusted network.
+
+## Known limitations
+
+- A label-routed PR with no task owned by that seat gets a taskless note, which `agentboard wait` sees but host wake delivery does not.
+- If the PR poll first sees a failure while cooperation is off or the recipient is undeliverable, its claim suppresses the later hook notice for that head.
+- PRs are accepted when the payload omits the base repository ID; fork PRs still need a seat label or task link to route.
+- Anyone who can edit labels on a watched repository can route that PR's CI notices to a registered seat.
+- Two concurrent deliveries of the same `X-GitHub-Delivery` ID may both be handled (handlers are idempotent per PR head).

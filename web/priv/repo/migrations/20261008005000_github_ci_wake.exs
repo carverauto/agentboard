@@ -24,7 +24,6 @@ defmodule Agentboard.Repo.Migrations.GithubCiWake do
       add(:number, :bigint, primary_key: true)
       add(:head_sha, :text, primary_key: true)
       add(:recipient_id, :text, null: false)
-      add(:message_id, references(:messages, type: :bigint, on_delete: :restrict))
       add(:created_at, :utc_datetime_usec, null: false)
     end
 

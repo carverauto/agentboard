@@ -14,13 +14,11 @@ defmodule Agentboard.Delivery.CiWake do
   """
   alias Agentboard.Board.Operations, as: Ops
   alias Agentboard.Board.Resources.Agent
-  alias Agentboard.Repo
+  alias Agentboard.{Input, Repo}
 
   @actor %{"agent" => "ci-accountability", "model" => "system", "harness" => "ash"}
   @failures ~w(failure timed_out startup_failure)
-  @label ~r/\Aseat:([a-z][a-z0-9_-]{0,31})\z/
   @sha ~r/\A[0-9a-f]{40}\z/
-  @max_prs 5
 
   @doc "True when the delivery ID was already handled."
   def seen?(nil), do: false
@@ -53,8 +51,8 @@ defmodule Agentboard.Delivery.CiWake do
   def record_labels(repository, %{"number" => number, "labels" => labels})
       when is_integer(number) and number > 0 and is_list(labels) do
     seats =
-      for %{"name" => name} when is_binary(name) <- labels,
-          [_, seat] <- [Regex.run(@label, name)],
+      for %{"name" => "seat:" <> seat} <- labels,
+          Input.slug?(seat),
           uniq: true,
           do: seat
 
@@ -90,7 +88,7 @@ defmodule Agentboard.Delivery.CiWake do
          [_ | _] = numbers <- pr_numbers(source["pull_requests"], repo["id"]) do
       %{
         repository: repository,
-        numbers: Enum.take(numbers, @max_prs),
+        numbers: numbers,
         head_sha: sha,
         check: text(source["name"] || get_in(source, ["app", "name"]) || event),
         conclusion: source["conclusion"],
@@ -104,10 +102,7 @@ defmodule Agentboard.Delivery.CiWake do
   defp source("workflow_run", %{"workflow_run" => run}) when is_map(run), do: {:ok, run}
   defp source("check_suite", %{"check_suite" => suite}) when is_map(suite), do: {:ok, suite}
 
-  defp source("check_run", %{"check_run" => run}) when is_map(run) do
-    prs = run["pull_requests"] || get_in(run, ["check_suite", "pull_requests"])
-    {:ok, Map.put(run, "pull_requests", prs)}
-  end
+  defp source("check_run", %{"check_run" => run}) when is_map(run), do: {:ok, run}
 
   defp source(_, _), do: :error
 
@@ -162,8 +157,8 @@ defmodule Agentboard.Delivery.CiWake do
           {:ok, nil} ->
             {:ok, %{pr: pr_url, status: "duplicate"}}
 
-          {:ok, message} ->
-            {:ok, %{pr: pr_url, status: "woken", to: recipient, message_id: message.id}}
+          {:ok, _message} ->
+            {:ok, %{pr: pr_url, status: "woken"}}
 
           error ->
             error
@@ -174,14 +169,7 @@ defmodule Agentboard.Delivery.CiWake do
   defp send(failure, number, data) do
     Ops.transaction(fn ->
       if claim(failure.repository, number, failure.head_sha, data["to"]) do
-        message = Ops.send_message(@actor, data, Ops.now())
-
-        Repo.statement!(
-          "UPDATE github_ci_wakes SET message_id=$4 WHERE repository=$1 AND number=$2 AND head_sha=$3",
-          [String.downcase(failure.repository), number, failure.head_sha, message.id]
-        )
-
-        message
+        Ops.send_message(@actor, data, Ops.now())
       end
     end)
   end
@@ -233,9 +221,12 @@ defmodule Agentboard.Delivery.CiWake do
         _ -> nil
       end
 
-    recipient = labelled || (task && elem(task, 1))
+    recipient =
+      Enum.find([labelled, task && elem(task, 1)], fn seat ->
+        is_binary(seat) && Ash.get!(Agent, seat, not_found_error?: false)
+      end)
 
-    if is_binary(recipient) && Ash.get!(Agent, recipient, not_found_error?: false) do
+    if recipient do
       task_id = if task && elem(task, 1) == recipient, do: elem(task, 0)
       {recipient, task_id}
     end
@@ -244,7 +235,7 @@ defmodule Agentboard.Delivery.CiWake do
   defp body(failure, pr_url) do
     "CI failed on your PR #{pr_url} at #{String.slice(failure.head_sha, 0, 12)}: " <>
       "#{failure.check} (#{failure.conclusion})." <>
-      if(failure.url, do: " Run: #{failure.url}.", else: "") <>
+      " Run: #{failure.url || pr_url <> "/checks"}." <>
       " Inspect every failing check (later failures on this head are not re-sent), " <>
       "fix and push, or record a blocker."
   end
