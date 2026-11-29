@@ -96,7 +96,7 @@ defmodule AgentboardWeb.WorkflowHookController do
          } = payload
        )
        when is_integer(run_id) and run_id > 0 do
-    with {:ok, queued} <- queue(repository, run_id),
+    with {:ok, queued} <- queue_default_branch(repository, run_id, payload),
          {:ok, wakes} <- wake("workflow_run", payload) do
       {:ok, 202, Map.put(queued, :wakes, wakes)}
     end
@@ -119,6 +119,19 @@ defmodule AgentboardWeb.WorkflowHookController do
   end
 
   defp handle("pull_request", _, _), do: {:ok, 200, %{status: "ignored"}}
+
+  # The default-branch collector reads GitHub before deciding a run is off the
+  # default branch. When the signed payload already says so (every PR run),
+  # skip the cue so PR CI costs no API budget; the collector still verifies
+  # every run it does take.
+  defp queue_default_branch(_repository, _run_id, %{
+         "workflow_run" => %{"head_branch" => branch},
+         "repository" => %{"default_branch" => default}
+       })
+       when is_binary(branch) and is_binary(default) and branch != default,
+       do: {:ok, %{queued: false, reason: "not_default_branch"}}
+
+  defp queue_default_branch(repository, run_id, _payload), do: queue(repository, run_id)
 
   defp queue(repository, run_id) do
     case WorkflowMonitor.queue(repository, Integer.to_string(run_id)) do

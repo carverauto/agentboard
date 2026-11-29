@@ -6,7 +6,9 @@ then reads the current default branch, run and attempt-specific jobs through
 its existing HTTPS transport and shared GitHub admission (at most 60 requests
 per minute). A second run and repository read rejects changing evidence.
 
-The collector accepts only the configured repository's own default branch;
+A completed run whose signed payload names a `head_branch` other than the
+repository's `default_branch` (every PR run) is not queued, so PR CI costs no
+GitHub API budget. The collector accepts only the configured repository's own default branch;
 `pull_request` and `pull_request_target` events cannot establish default-branch
 health. Default branches are read from GitHub, so a repository using `staging`
 is handled without assuming `main`. Provider-supplied URLs are never followed.

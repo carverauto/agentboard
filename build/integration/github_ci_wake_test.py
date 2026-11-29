@@ -113,10 +113,13 @@ assert len(inbox('seat-labelled')) == 1
 # A new head that fails wakes again; success and foreign-base PRs never do.
 assert hook('check_run', check_run(11, 'b' * 40, conclusion='success')) == (200, {'status': 'ignored'})
 assert hook('check_run', check_run(11, 'c' * 40, prs=[pr(11, base_repo_id=1)])) == (200, {'status': 'ignored'})
-code, result = hook('workflow_run', dict(action='completed', repository=dict(full_name=REPO, id=REPO_ID),
-    workflow_run=dict(id=77, name='CI', conclusion='timed_out', head_sha='d' * 40,
+# A PR-branch run wakes the seat without a default-branch cue (no GitHub read).
+code, result = hook('workflow_run', dict(action='completed',
+    repository=dict(full_name=REPO, id=REPO_ID, default_branch='main'),
+    workflow_run=dict(id=77, name='CI', conclusion='timed_out', head_sha='d' * 40, head_branch='seat-branch',
         html_url=f'https://github.com/{REPO}/actions/runs/77', pull_requests=[pr(11)])))
-assert code == 202 and result['queued'] and result['wakes'][0]['status'] == 'woken', result
+assert code == 202 and result['queued'] is False and result['wakes'][0]['status'] == 'woken', result
+assert rpc('IO.puts(Enum.count(Ash.read!(Agentboard.Delivery.WorkflowRun)))').strip().splitlines()[-1] == '0'
 woken = inbox('seat-labelled')
 assert len(woken) == 2 and any('CI (timed_out)' in m['body'] for m in woken), woken
 assert inbox('seat-owner') == []
