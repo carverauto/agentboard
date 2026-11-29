@@ -35,22 +35,23 @@ native post-receive hook. Validation-step agents must not drive the pipeline.
 
 ### Applying an answered gate decision
 
-A decision holds the task until its requester acknowledges it, so an answered
-ask-user gate still blocks publication. To apply the captain's answer, name the
-exact native run:
+A decision holds the task until its requester acknowledges it. To apply the
+captain's answer during the hold, name the exact native run with `--run RUN`
+or `--run=RUN`.
 
 ```sh
 /path/to/agentboard/scripts/publish-seat TASK -- respond --run RUN --action fix ...
 ```
 
-The wrapper admits that response only when every decision holding the task is
-an answered `ask_user_gate` filed by this seat on this task with `gate_ref`
-`RUN/<step>`. An open decision, another seat's or task's decision, a different
-run, or a missing `--run` stays refused, as do `run` and `rerun`. The pre-push
-hook admits the same answered gate (it cannot see run IDs, so any of this
-seat's answered gates on the task), so a response that runs straight through
-to push is not refused. Open or foreign decisions still block push. Renew the
-claim and acknowledge the decision once the response is recorded.
+During the hold, the wrapper admits `respond` only if the decision list fits
+on one page and every holding decision is an answered `ask_user_gate` with a
+nonblank answer, filed by this seat on this task. Each `gate_ref` must contain
+exactly two nonempty parts (`RUN/<step>`), and its run must match `--run`.
+The hold still blocks `run`, `rerun`, and `respond` without `--run`.
+The pre-push hook applies the same decision checks and accepts gate references
+from any run because Git supplies no run ID. This lets AXI push during the
+response. Renew the claim and then acknowledge the decision once the response
+is recorded.
 
 The seat may belong to any repository. The wrapper finds `publication-guard`
 and `launch-seat` beside itself; the target repository needs no agentboard
@@ -58,7 +59,8 @@ scripts. The seat brief names that absolute path.
 
 For each bound, non-deletion branch in a proposed push, the hook verifies the
 current live task owner, absence of a decision hold (other than this seat's
-answered gate described above), and existing PR/history fences. It then checks the **SHA in Git's pre-push input**, even if the caller
+answered gate described above), and existing PR/history fences. It then checks
+the **SHA in Git's pre-push input**, even if the caller
 worktree has a different commit checked out. It asks GitHub for the actual
 repository default branch; a repository using `staging` is not checked against
 a hard-coded `main`.

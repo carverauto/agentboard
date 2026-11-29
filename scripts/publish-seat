@@ -9,8 +9,8 @@ shift
 # belong to any repository, which need not carry agentboard scripts (GH264).
 here=$(dirname -- "$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$0")")
 # A respond naming its exact native run may apply that run's answered gate
-# decision while the decision still holds the task (GH271). Open, foreign or
-# mismatched holds, start/reattach and pre-push publication stay fenced.
+# decision while the decision still holds the task (GH271). The guard also
+# handles pushes reached before the seat can acknowledge the answer.
 respond_run=
 if [ "${1:-}" = respond ]; then
   previous=
