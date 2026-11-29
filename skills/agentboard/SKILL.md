@@ -58,7 +58,7 @@ agentboard task link TASK --pr https://github.com/OWNER/REPO/pull/NUMBER --json
 agentboard task update TASK --status done --body 'Delivered behavior and verification' --json
 ```
 
-When the owning seat links its PR, the CLI also labels it `seat:AGENT_ID` through the seat's `gh` login (creating the label if the repository lacks it). A CI failure on that PR then wakes the seat with a board message naming the PR, the failing check and its run URL. Treat that message as the cue to inspect every failing check on the PR head; it is not re-sent for later failures on the same head.
+[PR CI failure wake](../../docs/github-ci-wake.md) explains seat labels and how to handle CI notices.
 
 One Treehouse slot per task. When the task is done or cancelled and its work
 has landed (pushed, PR merged, or already in the base branch), return the slot

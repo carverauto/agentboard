@@ -2,15 +2,9 @@ defmodule Agentboard.Delivery.CiWake do
   @moduledoc """
   Wakes the seat that owns a PR when GitHub reports a failed check on it.
 
-  Event-driven only: everything comes from the signed hook payload, with no
-  GitHub API read. The PR maps to a seat through its `seat:<agent-id>` label
-  (recorded from `pull_request` events), then through the board task whose PR
-  link names it. One wake per PR head, shared with the PR poll's first
-  failure notice (`claim/4`): the hook is the fast path, the poll is the
-  backstop for missed deliveries, and neither repeats the other. Later failures
-  on the same head are not re-sent, so the seat should inspect every check. The wake is an
-  ordinary board message, which records the `unread_dm` wake intent that
-  `agentboard wait` and host delivery already consume.
+  The signed hook payload supplies the evidence without a GitHub API read.
+  The hook and Accountability share the per-head claim so overlapping event
+  types and the poll's first notice use the same deduplication key.
   """
   alias Agentboard.Board.Operations, as: Ops
   alias Agentboard.{Input, Repo}
@@ -32,7 +26,7 @@ defmodule Agentboard.Delivery.CiWake do
     )
   end
 
-  @doc "Records a handled delivery and prunes entries older than GitHub's redelivery window."
+  @doc "Records a handled delivery and prunes entries outside the seven-day deduplication window."
   def remember(nil, _event), do: :ok
 
   def remember(delivery, event) do
@@ -79,7 +73,7 @@ defmodule Agentboard.Delivery.CiWake do
 
   @doc """
   Normalizes a completed workflow_run, check_suite or check_run payload into
-  a failure, or nil when it is not a failed check on a same-repository PR.
+  a failure when it lists a PR with a matching or unspecified base repository.
   """
   def failure(event, payload) do
     with %{"action" => "completed", "repository" => %{"full_name" => repository} = repo} <-
@@ -109,7 +103,6 @@ defmodule Agentboard.Delivery.CiWake do
 
   defp source(_, _), do: :error
 
-  # Fork PRs and PRs into another repository are not seat work here.
   defp pr_numbers(prs, repo_id) when is_list(prs) do
     for %{"number" => n} = pr when is_integer(n) and n > 0 <- prs,
         get_in(pr, ["base", "repo", "id"]) in [nil, repo_id],
@@ -148,8 +141,7 @@ defmodule Agentboard.Delivery.CiWake do
         note = %{"to" => recipient, "body" => body(failure, pr_url)}
         note = if task, do: Map.put(note, "task", task), else: note
 
-        # A task order needs an active, admitted recipient. A parked or
-        # unscoped seat still gets the same wake as a plain note.
+        # Preserve the board notice when task-order admission rejects it.
         sent =
           case task && send(failure, number, Map.put(note, "kind", "task_order")) do
             {:ok, _} = ok -> ok

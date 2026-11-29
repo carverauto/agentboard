@@ -54,7 +54,7 @@ defmodule AgentboardWeb.WorkflowHookController do
   end
 
   # X-GitHub-Delivery is recorded only after the event was handled, so a
-  # failed attempt stays redeliverable. Handlers are idempotent per payload.
+  # failed attempt stays redeliverable.
   defp dispatch(conn, payload) do
     delivery = delivery(conn)
     event = event(conn)
