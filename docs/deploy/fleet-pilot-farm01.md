@@ -39,7 +39,7 @@ the pilot uses its own allowlist file and leaves the agentboard one alone.
 ## 1. Release
 
 The Mac's installed CLI is 0.2.0 and has none of the fleet commands. This
-tree pins the release to `0.5.0`. Publish `v0.5.0` from the merged bump
+tree pins the release to `0.5.1`. Publish `v0.5.1` from the merged bump
 commit, following [the release process](../release.md#automation). Confirm
 the pins:
 
@@ -55,14 +55,14 @@ issues with `intake file`.
 
 Tag the merged bump commit. Pushing a `v*` tag publishes images through
 [`.github/workflows/images.yml`](../../.github/workflows/images.yml) (`sha-<commit>`
-and `v0.5.0`). That workflow is separate from the manual `release.yml` run.
+and `v0.5.1`). That workflow is separate from the manual `release.yml` run.
 
 ```sh
 git fetch origin
-git tag v0.5.0 <bump-commit> && git push origin v0.5.0   # also starts images.yml
-gh workflow run release.yml -f tag=v0.5.0                # agentboard-release environment
-gh release edit v0.5.0 --draft=false --prerelease        # after the draft exists and you have reviewed it
-agentboard version                                        # 0.5.0 on the Mac, after installing the release binary
+git tag v0.5.1 <bump-commit> && git push origin v0.5.1   # also starts images.yml
+gh workflow run release.yml -f tag=v0.5.1                # agentboard-release environment
+gh release edit v0.5.1 --draft=false --prerelease        # after the draft exists and you have reviewed it
+agentboard version                                        # 0.5.1 on the Mac, after installing the release binary
 ```
 
 Installing that CLI does not move the farm01 image. The live pin is the
