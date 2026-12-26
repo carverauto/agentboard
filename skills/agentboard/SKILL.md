@@ -58,6 +58,8 @@ agentboard task link TASK --pr https://github.com/OWNER/REPO/pull/NUMBER --json
 agentboard task update TASK --status done --body 'Delivered behavior and verification' --json
 ```
 
+[PR CI failure wake](https://github.com/carverauto/agentboard/blob/main/docs/github-ci-wake.md) explains seat labels and how to handle CI notices.
+
 One Treehouse slot per task. When the task is done or cancelled and its work
 has landed (pushed, PR merged, or already in the base branch), return the slot
 with the same version's `treehouse return <slot-path>` before claiming or

@@ -1,0 +1,30 @@
+# Public GitHub webhook intake (#278). Only the signed hook path is routed;
+# the board UI and the rest of the API stay on the private farm01-gateway.
+# The public Gateway farm01-public (own Envoy, 192.168.7.60) carries only this
+# listener; it, the Certificate and the DNS01 solver live in the private
+# GitOps repo.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: agentboard-hooks-https
+  labels:
+    app.kubernetes.io/name: agentboard
+  annotations:
+    # Public A record: the farm01 router forwards 443 to farm01-public.
+    external-dns.alpha.kubernetes.io/target: 152.117.116.178
+spec:
+  parentRefs:
+    - name: farm01-public
+      namespace: farm01-edge
+      sectionName: agentboard-hooks-https
+  hostnames:
+    - agentboard-hooks.carverauto.dev
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /api/v1/hooks/github
+          method: POST
+      backendRefs:
+        - name: agentboard-dashboard
+          port: 4000

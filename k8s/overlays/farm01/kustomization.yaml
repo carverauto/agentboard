@@ -5,6 +5,7 @@ resources:
   - ../../base
   - httproute.yaml
   - mattermost-httproute.yaml
+  - hooks-httproute.yaml
 components:
   - ../../components/mattermost
 patches:
@@ -44,9 +45,9 @@ configMapGenerator:
       # Captain-confirmed hostname (2026-10-05).
       - AGENTBOARD_PR_DISCOVERY_ENABLED=true
       - AGENTBOARD_PR_OBSERVATION_ENABLED=true
-      # #140 preparation: signed workflow_run cues, scoped to these two repos.
-      # Hook registration/secret provisioning waits for the captain's next roll.
-      - AGENTBOARD_WORKFLOW_REPOSITORIES=carverauto/agentboard,carverauto/serviceradar
+      # Signed GitHub hooks (#140 workflow_run cues; #278 PR CI wakes) are
+      # accepted only from these repositories.
+      - AGENTBOARD_WORKFLOW_REPOSITORIES=carverauto/agentboard,carverauto/serviceradar,carverauto/serviceradar-commercial
       # Captain-approved 2026-10-07: cooperation on after the #102 fix (PR111, live in
       # 1bf92ae) and a 30-minute clean-poll window. Roll back by setting false.
       - AGENTBOARD_COOPERATION_ENABLED=true

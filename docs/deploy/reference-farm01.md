@@ -654,28 +654,9 @@ run cues. PR discovery/observation does not discover default-branch workflow run
 Missed deliveries require explicit GitHub redelivery; an empty health panel does
 not prove coverage. See [the runtime contract](../default-branch-workflows.md).
 
-For **each** of `carverauto/agentboard` and `carverauto/serviceradar`, the captain
-or an authorized repository administrator registers these settings:
-
-| GitHub setting | Value |
-| --- | --- |
-| Payload URL | `https://agentboard.farm01.carverauto.dev/api/v1/hooks/github` |
-| Content type | `application/json` |
-| Events | Select individual events: **Workflow runs** (`workflow_run`) |
-| Secret | Captain-provided HMAC material matching the mounted file; at least 32 bytes |
-| SSL verification | Enabled |
-| Active | Enable only during the approved next-image rollout |
-
-The server accepts a signed `ping`, and only `workflow_run` payloads whose action
-is `completed`. It fetches canonical run/attempt/job evidence itself, using the
-existing shared GitHub budget. It reads the actual default branch from GitHub
-(agentboard `main`, ServiceRadar `staging` at preparation time), and excludes
-PR/PR-target workflow runs. GitHub's
-[creation instructions](https://docs.github.com/en/webhooks/using-webhooks/creating-webhooks)
-describe repository webhook registration; its
-[event contract](https://docs.github.com/en/webhooks/webhook-events-and-payloads#workflow_run)
-defines the completion event. SHA-256 delivery signatures use
-[`X-Hub-Signature-256`](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries).
+The workflow collector verifies the current default branch and excludes PR and
+PR-target workflow runs. See [PR CI failure wake](#pr-ci-failure-wake-278) for
+current webhook registration. Activate hooks during the approved rollout.
 
 ### Secret names and file-only wiring
 
@@ -688,7 +669,6 @@ defines the completion event. SHA-256 delivery signatures use
 | Directory mount | `/etc/agentboard/github-hooks` |
 | File in dashboard container | `/etc/agentboard/github-hooks/webhook-secret` |
 | File-path environment variable | `AGENTBOARD_WORKFLOW_WEBHOOK_SECRET_FILE` |
-| Explicit repository scope | `AGENTBOARD_WORKFLOW_REPOSITORIES=carverauto/agentboard,carverauto/serviceradar` |
 
 [`dashboard-workflow-hook.yaml`](../../k8s/overlays/farm01/dashboard-workflow-hook.yaml)
 adds only the Secret reference, read-only mount and path variable. Mode `0440`
@@ -703,7 +683,7 @@ read-only GitHub API credential, injected by `dashboard-github-token.yaml`.
 Intake reuses that key; the standing wiring is under
 [PR discovery and observation](#pr-discovery-and-observation).
 Its required repository access is metadata, Actions read and pull requests read
-for both watched repositories. Do not replace it with the HMAC secret. This
+for each watched repository. Do not replace it with the HMAC secret. This
 preparation inspected tracked wiring only; live Secret existence, values and
 credential permissions were not inspected or changed.
 
@@ -715,11 +695,11 @@ credential permissions were not inspected or changed.
    overlay pin is historical and is deliberately unchanged by this preparation.
 2. Captain supplies high-entropy HMAC material through the approved private
    secret-management workflow into `agentboard/agentboard-workflow-hook`, key
-   `webhook-secret`, and into the two GitHub webhook configurations. No value
+   `webhook-secret`, and into each GitHub webhook configuration. No value
    belongs in Git, board messages, shell arguments, logs or screenshots. Agents
    must not create, copy, print or read it back. Use names/path references only.
 3. During the already-approved image rollout, apply the reviewed overlay and
-   register/activate the two hooks. Keep the already-enabled PR observation and
+   register and activate the hooks. Keep the already-enabled PR observation and
    cooperation switches; those gates also control workflow collection and
    notifications. No new global observation flag or worker enrollment is added.
 4. Verify Secret metadata and expected key **names only**, never `data` or
@@ -743,16 +723,39 @@ credential permissions were not inspected or changed.
 
 ### Rollback and verification limits
 
-Deactivate the two GitHub hooks first to stop new cues. To disable intake while
+Deactivate the GitHub hooks first to stop new cues. To disable intake while
 preserving ordinary PR observation, remove the workflow-hook patch/path variable
 through a reviewed overlay change and the authorized rollout process. Retain
 workflow tables, audit history and unresolved obligations; no down migration,
 queue deletion or broad PR-observation/cooperation shutdown is required. Already
 queued cues can still reconcile under the existing observation flag after hook
 deactivation. Rotate the HMAC only through the captain's secret workflow and
-update both hooks together.
+update all hooks together.
 
 Preparation verification uses the real Kustomize renderer and the existing
 packaged `//build/integration:default_branch_workflows_test` remotely. Production
 secret readability, signed live hooks, deployed image/schema, provider access,
 routing and recovery are **untested-live** until the captain's rollout receipt.
+
+## PR CI failure wake (#278)
+
+[The runtime contract](../github-ci-wake.md) extends the #140 endpoint. farm01
+exposes only that endpoint publicly:
+
+| Piece | Value |
+| --- | --- |
+| Hostname | `agentboard-hooks.carverauto.dev`, public A record `152.117.116.178` (farm01 router) published by external-dns from the route's target annotation |
+| Router | Port-forward `152.117.116.178:443` to `192.168.7.60:443` only. No port 80 |
+| Listener | Gateway `farm01-edge/farm01-public` (own Envoy, LoadBalancer `192.168.7.60`) section `agentboard-hooks-https` (HTTPS only, routes from namespace `agentboard`), in the private GitOps repo. The private `farm01-gateway` (`192.168.7.10`) is never forwarded |
+| TLS | Certificate `agentboard-hooks` -> Secret `agentboard-hooks-tls` from `carverauto-issuer` (DNS01, Cloudflare); exact-name solver selector |
+| Route | [`hooks-httproute.yaml`](../../k8s/overlays/farm01/hooks-httproute.yaml): `POST` to the exact path `/api/v1/hooks/github` only. Anything else gets the Gateway's 404 |
+| Secret | The #140 `agentboard-workflow-hook` Secret and mount above |
+| Repositories | `carverauto/agentboard`, `carverauto/serviceradar`, `carverauto/serviceradar-commercial` |
+
+Envoy picks a listener by the client-supplied hostname (SNI and `Host`), so
+public traffic must never reach the private Gateway; DNS does not prevent it.
+
+Roll out the image and its [schema migration](../release.md#schema-50-github-ci-failure-wake)
+before registering the webhook on each repository. Use the events in
+[GitHub settings](../github-ci-wake.md#github-settings) and payload URL
+`https://agentboard-hooks.carverauto.dev/api/v1/hooks/github`.
