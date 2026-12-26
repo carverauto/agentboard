@@ -33,13 +33,34 @@ the verified Treehouse seat as the working directory (for example
 The wrapper installs the task-scoped native gate hook while preserving the
 native post-receive hook. Validation-step agents must not drive the pipeline.
 
+### Applying an answered gate decision
+
+A decision holds the task until its requester acknowledges it. To apply the
+captain's answer during the hold, name the exact native run with `--run RUN`
+or `--run=RUN`.
+
+```sh
+/path/to/agentboard/scripts/publish-seat TASK -- respond --run RUN --action fix ...
+```
+
+During the hold, the wrapper admits `respond` only if the decision list fits
+on one page and every holding decision is an answered `ask_user_gate` with a
+nonblank answer, filed by this seat on this task. Each `gate_ref` must contain
+exactly two nonempty parts (`RUN/<step>`), and its run must match `--run`.
+The hold still blocks `run`, `rerun`, and `respond` without `--run`.
+The pre-push hook applies the same decision checks and accepts gate references
+from any run because Git supplies no run ID. This lets AXI push during the
+response. Renew the claim and then acknowledge the decision once the response
+is recorded.
+
 The seat may belong to any repository. The wrapper finds `publication-guard`
 and `launch-seat` beside itself; the target repository needs no agentboard
 scripts. The seat brief names that absolute path.
 
 For each bound, non-deletion branch in a proposed push, the hook verifies the
-current live task owner, absence of a decision hold, and existing PR/history
-fences. It then checks the **SHA in Git's pre-push input**, even if the caller
+current live task owner, absence of a decision hold (other than this seat's
+answered gate described above), and existing PR/history fences. It then checks
+the **SHA in Git's pre-push input**, even if the caller
 worktree has a different commit checked out. It asks GitHub for the actual
 repository default branch; a repository using `staging` is not checked against
 a hard-coded `main`.

@@ -71,8 +71,9 @@ mutation. The board remains the decision authority in every message mode.
    report chat unavailability/uncertainty honestly. Keep the existing board inbox
    sweep and monitoring. Do not burn turns polling or take another task while held.
 4. On the next session/wake, read `agentboard decision show ID --json` and the
-   task. Apply only the canonical answer through `no-mistakes axi respond`;
-   keep all fixes with the active pipeline. An inbox notice or typed chat reply
+   task. Apply only the canonical answer using the
+   [publication response procedure](../../docs/publication-admission.md#applying-an-answered-gate-decision).
+   Keep all fixes with the active pipeline. An inbox notice or typed chat reply
    is a pointer, not authority to invent another answer. Exact Mattermost source
    reads/handling still use separately protected `worker mattermost-read` and
    `worker mattermost-ack`; replying does not acknowledge that source or apply

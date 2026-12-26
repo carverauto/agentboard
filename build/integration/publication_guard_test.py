@@ -70,7 +70,9 @@ import json,os,sys
 d=json.load(open(os.environ['FIXTURE_PROVIDER']))
 if d.get('error'): print('invented-secret-must-not-leak',file=sys.stderr); sys.exit(1)
 name=os.path.basename(sys.argv[0])
-if name=='agentboard' and sys.argv[1:]==['decision','request','--help']:
+if name=='agentboard' and 'decision' in sys.argv and 'list' in sys.argv:
+    print(json.dumps({'decisions':d.get('decisions',[]),'next_cursor':None}))
+elif name=='agentboard' and sys.argv[1:]==['decision','request','--help']:
     print('decision request fixture help')
 elif name=='agentboard' and sys.argv[1:]==['doctor','--json']:
     print(json.dumps({'compatible':True,'cli_capabilities':{'decision_intake':1},'required_decision_intake_version':1,'schema_version':29}))
@@ -173,6 +175,19 @@ else:
     save()
     result = push(base)
     assert result.returncode != 0 and 'decision' in result.stderr and absent(), result.stderr
+    # GH271: push admits this seat's answered gate before acknowledgement, never an open one.
+    data['decisions'] = [dict(id='push-gate', status='answered', kind='ask_user_gate',
+                              task_id='guard-fixture', requester_id='codex-fixture',
+                              gate_ref='01FIXTURERUN0001/review', answer='Option 1')]
+    save()
+    result = push(base)
+    assert result.returncode == 0, ('answered gate push', result.stderr)
+    remove()
+    data['decisions'][0]['status'] = 'open'
+    save()
+    result = push(base)
+    assert result.returncode != 0 and 'open' in result.stderr.lower() and absent(), result.stderr
+    data['decisions'] = []
     result = run(['git', 'push', target, base+':refs/heads/unbound-evidence'], private, env, ok=False)
     assert result.returncode == 0, 'Unrelated evidence ref was subjected to a task-bound publication check'
     run(['git', '--git-dir', target, 'update-ref', '-d', 'refs/heads/unbound-evidence'], source)
@@ -218,4 +233,38 @@ else:
     assert result.returncode == 0 and 'fixture no-mistakes axi run' in result.stdout, \
         ('external-repo publish-seat', result.stdout, result.stderr)
     assert (external_gate / 'hooks' / 'pre-push').exists(), 'external-repo guard was not bound to its native gate'
-    print('Real native-gate pushes: ownership/history guards, exact-head conflict refusal, staging default advance, behind-clean warning, unknown refusal and external-repo helpers passed')
+    # GH271: respond --run RUN may apply this seat's answered gate decision
+    # for exactly that run while it still holds the task; everything else and
+    # every non-respond action stays fenced.
+    answered = dict(id='fixture-decision', status='answered', kind='ask_user_gate',
+                    task_id='guard-fixture', requester_id='codex-fixture',
+                    gate_ref='01FIXTURERUN0001/review', answer='Option 1')
+    data['task']['held_by_decision'] = True
+    data['decisions'] = [answered]
+    save()
+    def respond(*extra, action='respond'):
+        return run([agentboard / 'publish-seat', 'guard-fixture', '--', action, *extra],
+                   external_seat, external_env, ok=False)
+    for form in (('--run', '01FIXTURERUN0001'), ('--run=01FIXTURERUN0001',)):
+        result = respond('--action', 'fix', *form)
+        assert result.returncode == 0 and 'fixture no-mistakes axi respond' in result.stdout, \
+            ('answered gate respond', form, result.stdout, result.stderr)
+    for args in ((), ('--run', '01OTHERFIXTURE01')):
+        result = respond('--action', 'fix', *args)
+        assert result.returncode != 0 and 'decision' in result.stderr.lower(), ('unbound respond', args, result.stderr)
+    result = respond('--intent', 'x', '--run', '01FIXTURERUN0001', action='run')
+    assert result.returncode != 0 and 'decision' in result.stderr.lower(), ('run under hold', result.stderr)
+    for field, value in (('status', 'open'), ('requester_id', 'someone-else'),
+                         ('kind', 'approval'), ('task_id', 'other-task'), ('answer', '')):
+        data['decisions'] = [dict(answered, **{field: value})]
+        save()
+        result = respond('--action', 'fix', '--run', '01FIXTURERUN0001')
+        assert result.returncode != 0 and 'fixture no-mistakes' not in result.stdout, ('foreign hold admitted', field)
+    data['decisions'] = [answered, dict(answered, id='second', status='open')]
+    save()
+    result = respond('--action', 'fix', '--run', '01FIXTURERUN0001')
+    assert result.returncode != 0 and 'open' in result.stderr.lower(), ('mixed holds', result.stderr)
+    data['task']['held_by_decision'] = False
+    data['decisions'] = []
+    save()
+    print('Real native-gate pushes: ownership/history guards, exact-head conflict refusal, staging default advance, behind-clean warning, unknown refusal, external-repo helpers and answered-gate respond admission passed')
