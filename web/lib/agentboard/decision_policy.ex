@@ -385,6 +385,22 @@ defmodule Agentboard.DecisionPolicy do
             @system
           )
 
+        unless matched do
+          Agentboard.OutboundWebhooks.capture(
+            "decision.escalated",
+            %{kind: "decision_policy_evaluation", id: ledger.id, version: 1},
+            %{
+              decision_id: request.id,
+              task_id: task.id,
+              agent_id: request.requester_id,
+              decision_kind: request.kind,
+              policy_version: version.version
+            },
+            stamp,
+            "Decision policy escalated to captain"
+          )
+        end
+
         %{"evaluation" => result, "ledger" => Ops.public(ledger), "replayed" => false}
     end
   end

@@ -284,6 +284,15 @@ ex_unit_test(
 )
 
 ex_unit_test(
+    name = "outbound_webhooks_test",
+    size = "small",
+    srcs = ["test/outbound_webhooks_test.exs"],
+    data = ["test/test_helper.exs"],
+    elixir_opts = ["-r", "test/test_helper.exs"],
+    deps = [":erlang_app"],
+)
+
+ex_unit_test(
     name = "decision_policy_evaluator_test",
     size = "small",
     srcs = ["test/decision_policy_evaluator_test.exs"],

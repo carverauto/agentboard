@@ -203,8 +203,10 @@ source snapshot and current UTC day. Existing handling receipts remain separate.
 ## Escalation and cutover limitations
 
 Escalations remain durable open decisions for the captain. Their metadata says
-`escalation_delivery: unavailable`: signed push/webhook transport from
-[#153](https://github.com/carverauto/agentboard/issues/153) has not landed.
+`escalation_delivery: unavailable`. The signed webhook transport from
+[#153](https://github.com/carverauto/agentboard/issues/153) can emit
+`decision.escalated` ([setup](setup/outbound-webhooks.md)), but it is off by
+default and no deployment has enabled it.
 This implementation neither retires the coordinator's existing decision poll
 nor claims a live push replacement. Preserve that fallback until a separately
 authorized deployment proves policy behavior and human delivery end to end.

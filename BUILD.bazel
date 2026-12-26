@@ -78,6 +78,8 @@ test_suite(
         "//build/integration:db_tls_guard_test",
         "//build/integration:release_schema_test",
         "//build/integration:board_api_test",
+        "//web:outbound_webhooks_test",
+        "//build/integration:outbound_webhooks_test",
         "//build/integration:availability_api_test",
         "//build/integration:seat_scope_api_test",
         "//build/integration:fleet_loadout_api_test",
