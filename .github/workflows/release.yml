@@ -15,8 +15,8 @@ jobs:
   publish:
     runs-on: arc-runner-set
     environment: agentboard-release
-    container:
-      image: registry.carverauto.dev/serviceradar/buildbuddy-workflow-runner:v1.0.24.5@sha256:7f64c7cdf563c032ed7c5546eb9e4492cd527df64a615b55788fc518aa8752dd
+    # No job container: arc-runner-set jobs run on the runner itself. Bazel
+    # drives BuildBuddy remote execution only (see images.yml).
     env:
       BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_API_KEY }}
       RELEASE_TAG: ${{ inputs.tag }}
@@ -29,7 +29,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # ARC's container checkout is owned by the runner, not the job UID.
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           test "$RELEASE_TAG" = v0.5.1
           test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$(git rev-parse HEAD)"
