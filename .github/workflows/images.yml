@@ -125,8 +125,10 @@ jobs:
     environment: agentboard-pr-tests
     permissions:
       contents: read
-    container:
-      image: registry.carverauto.dev/serviceradar/buildbuddy-workflow-runner:v1.0.24.5@sha256:7f64c7cdf563c032ed7c5546eb9e4492cd527df64a615b55788fc518aa8752dd
+    # No job container: arc-runner-set jobs run on the runner itself and have
+    # no Kubernetes access. Bazel only drives BuildBuddy remote execution
+    # here, which runs actions in buildbuddy-workflow-runner (see
+    # buildbuddy.yaml), so nothing compiles on the runner.
     defaults:
       run:
         shell: bash
@@ -181,8 +183,7 @@ jobs:
     runs-on: arc-runner-set
     timeout-minutes: 60
     environment: agentboard-release
-    container:
-      image: registry.carverauto.dev/serviceradar/buildbuddy-workflow-runner:v1.0.24.5@sha256:7f64c7cdf563c032ed7c5546eb9e4492cd527df64a615b55788fc518aa8752dd
+    # No job container; see the acceptance job.
     env:
       BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_API_KEY }}
       TAGS: ${{ needs.plan.outputs.tags }}
@@ -192,7 +193,6 @@ jobs:
         shell: bash
         run: |
           echo "runner=${RUNNER_NAME:-unknown}"
-          # ARC's container checkout is owned by the runner, not the job UID.
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Configure remote execution
         run: ./scripts/ci-bazelrc

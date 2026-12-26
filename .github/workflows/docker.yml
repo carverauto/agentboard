@@ -68,7 +68,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   lint:
-    # Self-hosted ARC scale set (kubernetes mode, same as release.yml).
+    # Self-hosted ARC scale set (no job containers, no Kubernetes access).
     runs-on: arc-runner-set
     timeout-minutes: 15
     env:
@@ -112,7 +112,7 @@ jobs:
   compose-smoke:
     # Builds the dashboard and CLI images and runs the Compose stack end to
     # end (including the optional Mattermost profile). This needs a Docker
-    # daemon, which arc-runner-set (kubernetes mode, no docker.sock) does not
+    # daemon, which arc-runner-set (no job containers, no docker.sock) does not
     # provide, so it stays on a GitHub-hosted runner until a dind-mode scale
     # set exists.
     needs: lint
